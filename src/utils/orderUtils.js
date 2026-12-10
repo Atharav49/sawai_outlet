@@ -182,8 +182,35 @@ export function summarizeCart(cartMap, products) {
   };
 }
 
+const WHATSAPP_WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+function getWeekdayLabel(dateStr) {
+  if (typeof dateStr === 'string') {
+    const match = dateStr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (match) {
+      const d = new Date(
+        parseInt(match[3], 10),
+        parseInt(match[2], 10) - 1,
+        parseInt(match[1], 10)
+      );
+      if (!Number.isNaN(d.getTime())) {
+        return WHATSAPP_WEEKDAYS[d.getDay()];
+      }
+    }
+  }
+  return WHATSAPP_WEEKDAYS[new Date().getDay()];
+}
+
 /**
- * Formats the WhatsApp order message cleanly for both kg and 25gm packet items.
+ * Formats a compact WhatsApp order summary with PDF attachment prompt.
  */
 export function buildWhatsAppOrderMessage({
   outletName,
@@ -192,10 +219,15 @@ export function buildWhatsAppOrderMessage({
   note,
 }) {
   const divider = '────────────────────';
+  const cleanDate = orderDate || formatDateDDMMYYYY();
+  const dayName = getWeekdayLabel(cleanDate);
+
   const lines = [
-    '*सवाई मसाले - नवीन ऑर्डर (New Order)*',
-    `🏪 दुकान: ${outletName?.trim() || 'सवाई मसाले आउटलेट'}`,
-    `📅 तारीख: ${orderDate || formatDateDDMMYYYY()}`,
+    '📄 ऑर्डर PDF स्लिप डाउनलोड झाली आहे (कृपया 📎 मधून PDF जोडा)',
+    '',
+    '*सवाई मसाले - नवीन ऑर्डर*',
+    `📅 तारीख: ${cleanDate} | ${dayName}`,
+    `🏪 दुकान: ${outletName?.trim() || 'ओम साई किराणा • सवाई आउटलेट'}`,
     divider,
   ];
 
@@ -204,12 +236,10 @@ export function buildWhatsAppOrderMessage({
     let lineDetail = '';
 
     if (item.unit === 'packets') {
-      const kgInfo =
-        item.weightKg !== null ? ` (${formatNumber(item.weightKg)} kg)` : '';
-      lineDetail = `*${formatNumber(item.qty)} packets*${kgInfo}`;
+      lineDetail = `*${formatNumber(item.qty)} पॅकेट*`;
     } else if (item.unit === 'kg') {
       const pktInfo =
-        item.packetCount !== null ? ` (${formatNumber(item.packetCount)} pkt)` : '';
+        item.packetCount !== null ? ` (${formatNumber(item.packetCount)} पॅक)` : '';
       lineDetail = `*${formatNumber(item.qty)} kg*${pktInfo}`;
     } else {
       lineDetail = `*${formatNumber(item.qty)} ${getUnitDisplay(item.unit)}*`;

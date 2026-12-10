@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Plus, SearchX, CheckCircle2 } from 'lucide-react';
+import { Plus, SearchX, CheckCircle2, ShoppingBag } from 'lucide-react';
 import {
   CATALOG_SEED_VERSION,
   CATEGORIES,
@@ -12,7 +12,6 @@ import {
   formatDateTimeDDMMYYYYAmPm,
   makeCartKey,
   resolveOrderUnit,
-  sanitizePhoneNumber,
   summarizeCart,
 } from './utils/orderUtils';
 import Header from './components/Header';
@@ -22,6 +21,7 @@ import OrderReviewDrawer from './components/OrderReviewDrawer';
 import OrderHistoryView from './components/OrderHistoryView';
 import ManageCatalogModal from './components/ManageCatalogModal';
 import SettingsModal from './components/SettingsModal';
+import HelpModal from './components/HelpModal';
 
 const CART_STORAGE_KEY = 'sawai_active_cart';
 const LEGACY_CART_STORAGE_KEY = 'sawai_draft_cart_v1';
@@ -131,6 +131,7 @@ export default function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [toast, setToast] = useState(null);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -160,14 +161,27 @@ export default function App() {
     }
   };
 
-  // Bilingual Search + Category Filtering
+  // Distinct products currently in cart (qty > 0) for "निवडलेले (X)" pill
+  const selectedProductIds = useMemo(() => {
+    const ids = new Set();
+    for (const entry of Object.values(cart || {})) {
+      if (Number(entry?.qty || 0) > 0 && entry?.productId) {
+        ids.add(entry.productId);
+      }
+    }
+    return ids;
+  }, [cart]);
+
+  // Bilingual Search + Category Filtering (including "SELECTED" filter)
   const filteredProducts = useMemo(() => {
     const trimmed = searchQuery.trim().toLowerCase();
     const tokens = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
     const targetCategory = selectedCategory.trim();
 
     return products.filter((product) => {
-      if (
+      if (targetCategory === 'SELECTED') {
+        if (!selectedProductIds.has(product.id)) return false;
+      } else if (
         targetCategory !== 'All' &&
         (product.category || '').trim() !== targetCategory
       ) {
@@ -181,7 +195,7 @@ export default function App() {
 
       return tokens.every((token) => searchable.includes(token));
     });
-  }, [products, selectedCategory, searchQuery]);
+  }, [products, selectedCategory, searchQuery, selectedProductIds]);
 
   // Cart Summary
   const cartSummary = useMemo(
@@ -189,37 +203,8 @@ export default function App() {
     [cart, products]
   );
 
-  // Single-open accordion: auto-expand only when search yields exactly 1 match
-  useEffect(() => {
-    if (searchQuery.trim() && filteredProducts.length === 1) {
-      setExpandedProductId(filteredProducts[0].id);
-    } else {
-      setExpandedProductId(null);
-    }
-  }, [searchQuery, selectedCategory, filteredProducts]);
-
-  // Collapse open accordion row when tapping outside product cards
-  useEffect(() => {
-    if (!expandedProductId) return;
-    const handleOutsidePointerDown = (e) => {
-      const target = e.target;
-      if (target instanceof Element && !target.closest('[data-product-card-id]')) {
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        setExpandedProductId(null);
-      }
-    };
-    document.addEventListener('pointerdown', handleOutsidePointerDown);
-    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown);
-  }, [expandedProductId]);
-
   const handleToggleExpand = (productId) => {
     setExpandedProductId((prev) => (prev === productId ? null : productId));
-  };
-
-  const handleCollapseAccordion = () => {
-    setExpandedProductId(null);
   };
 
   // Cart Mutations
@@ -316,7 +301,12 @@ export default function App() {
     showToast('कार्ट रिकामे केले.');
   };
 
-  const handleSendWhatsApp = ({ outletName, note, message }) => {
+  const handleSaveOrderRecord = ({
+    outletName,
+    note,
+    message,
+    toastMessage,
+  }) => {
     if (!cartSummary.items || cartSummary.items.length === 0) return;
     const now = new Date();
     const newOrder = {
@@ -340,7 +330,7 @@ export default function App() {
       whatsappText: message,
     };
 
-    // 1. Synchronously read, prepend, and persist order history BEFORE WhatsApp redirect
+    // Synchronously read, prepend, and persist order history
     const existingHistory = readOrderHistoryFromStorage();
     const updatedHistory = [
       newOrder,
@@ -362,12 +352,7 @@ export default function App() {
     setOrderHistory(updatedHistory);
     setCart({});
     setIsReviewOpen(false);
-    showToast('ऑर्डर सेव्ह झाली आणि WhatsApp उघडले!');
-
-    // 2. Open WhatsApp after synchronous persistence
-    const phone = sanitizePhoneNumber(settings.whatsappNumber);
-    const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    showToast(toastMessage || 'ऑर्डर सेव्ह झाली आणि WhatsApp उघडले!');
   };
 
   const handleOpenHistory = () => {
@@ -453,46 +438,60 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#F8F6F2] text-[#222222]">
+    <div
+      className="min-h-screen bg-[#0f0e0d] bg-cover bg-center bg-no-repeat bg-fixed text-[#222222]"
+      style={{
+        backgroundImage:
+          "linear-gradient(to bottom, rgba(15, 14, 13, 0.2), rgba(15, 14, 13, 0.42)), url('/stone-bg.jpg')",
+      }}
+    >
       <Header
         isHistoryOpen={isHistoryOpen}
+        isHelpOpen={isHelpOpen}
         onOpenHistory={handleOpenHistory}
+        onOpenHelp={() => setIsHelpOpen(true)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
+        selectedProductCount={selectedProductIds.size}
         historyCount={orderHistory.length}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onVoiceFeedback={showToast}
         canInstall={Boolean(deferredPrompt)}
         onInstallApp={handleInstallApp}
       />
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed left-1/2 top-16 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#222222] px-4 py-2 text-xs font-semibold text-white shadow-lg">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#F2C94C]" />
+        <div className="fixed left-1/2 top-16 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1A120B] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D9A036]" />
           <span className="whitespace-nowrap">{toast}</span>
         </div>
       )}
 
       {/* Main Content */}
       <main
-        className={`mx-auto max-w-2xl px-4 pt-2 ${
+        className={`mx-auto max-w-2xl bg-transparent px-4 pt-2 ${
           cartSummary.itemCount > 0 ? 'pb-28' : 'pb-10'
         }`}
       >
         {/* Quick Summary Strip */}
-        <div className="mb-2.5 flex items-center justify-between px-0.5 text-xs font-medium text-neutral-500">
+        <div className="mb-2.5 flex items-center justify-between px-0.5 text-xs font-medium text-[#F3EDE2] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
           <span>
             {filteredProducts.length} उत्पादने
-            {selectedCategory !== 'All' ? ` • ${selectedCategory}` : ''}
+            {selectedCategory === 'SELECTED'
+              ? ' • निवडलेले'
+              : selectedCategory !== 'All'
+              ? ` • ${selectedCategory}`
+              : ''}
           </span>
           <div className="flex items-center gap-3">
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="font-bold text-[#D32F2F]"
+                className="font-bold text-[#D9A036]"
               >
                 Clear
               </button>
@@ -500,7 +499,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-0.5 font-semibold text-[#5D1916] hover:underline"
+              className="inline-flex items-center gap-0.5 font-semibold text-[#D9A036] hover:underline"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>नवीन जोडा</span>
@@ -509,38 +508,59 @@ export default function App() {
         </div>
 
         {filteredProducts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#D7CFC1] bg-white p-8 text-center shadow-2xs">
-            <SearchX className="mx-auto h-10 w-10 text-[#5D1916]/35" />
-            <p className="mt-2 text-sm font-bold text-[#222222]">
-              {searchQuery
-                ? `"${searchQuery}" साठी कोणतेही उत्पादन सापडले नाही`
-                : `"${selectedCategory}" मध्ये सध्या उत्पादने नाहीत`}
-            </p>
-            <p className="mt-1 text-xs text-neutral-500">
-              {searchQuery
-                ? 'कृपया मराठी किंवा English शब्द बदलून शोधा.'
-                : 'तुम्ही "+ नवीन जोडा" बटण वापरून या कॅटेगरीत नवीन उत्पादने जोडू शकता.'}
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {searchQuery && (
+          selectedCategory === 'SELECTED' && !searchQuery ? (
+            <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white p-8 text-center shadow-2xs">
+              <ShoppingBag className="mx-auto h-10 w-10 text-[#7A1D20]/35" />
+              <p className="mt-2 text-sm font-bold text-[#1A120B]">
+                अद्याप कोणतेही उत्पादन निवडलेले नाही (No items selected yet)
+              </p>
+              <p className="mt-1 text-xs text-[#7A7065]">
+                ऑर्डर तयार करण्यासाठी सर्व उत्पादनांमधून मसाले निवडा.
+              </p>
+              <div className="mt-4 flex justify-center">
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="rounded-xl border border-[#D7CFC1] bg-[#F8F6F2] px-3.5 py-2 text-xs font-bold text-[#5D1916]"
+                  onClick={() => setSelectedCategory('All')}
+                  className="rounded-lg bg-[#D9A036] px-4 py-2 text-xs font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95"
                 >
-                  सर्व उत्पादने पहा
+                  सर्व (All) पहा
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(true)}
-                className="flex items-center gap-1 rounded-xl bg-[#D32F2F] px-3.5 py-2 text-xs font-bold text-white shadow-sm"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>नवीन उत्पादन जोडा</span>
-              </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white p-8 text-center shadow-2xs">
+              <SearchX className="mx-auto h-10 w-10 text-[#7A1D20]/35" />
+              <p className="mt-2 text-sm font-bold text-[#1A120B]">
+                {searchQuery
+                  ? `"${searchQuery}" साठी कोणतेही उत्पादन सापडले नाही`
+                  : `"${selectedCategory}" मध्ये सध्या उत्पादने नाहीत`}
+              </p>
+              <p className="mt-1 text-xs text-[#7A7065]">
+                {searchQuery
+                  ? 'कृपया मराठी किंवा English शब्द बदलून शोधा.'
+                  : 'तुम्ही "+ नवीन जोडा" बटण वापरून या कॅटेगरीत नवीन उत्पादने जोडू शकता.'}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="rounded-lg border border-[#DCD3C1] bg-[#F3EDE2] px-3.5 py-2 text-xs font-bold text-[#3D3126]"
+                  >
+                    सर्व उत्पादने पहा
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(true)}
+                  className="flex items-center gap-1 rounded-lg bg-[#D9A036] px-3.5 py-2 text-xs font-bold text-[#1A120B] shadow-sm hover:bg-[#C28923]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>नवीन उत्पादन जोडा</span>
+                </button>
+              </div>
+            </div>
+          )
         ) : (
           <div className="space-y-2">
             {filteredProducts.map((product) => (
@@ -550,7 +570,6 @@ export default function App() {
                 cart={cart}
                 isExpanded={expandedProductId === product.id}
                 onToggleExpand={() => handleToggleExpand(product.id)}
-                onCollapse={handleCollapseAccordion}
                 onSetQty={handleSetQty}
                 onSetUnit={handleSetUnit}
               />
@@ -569,25 +588,29 @@ export default function App() {
         onClose={() => setIsReviewOpen(false)}
         summary={cartSummary}
         defaultOutletName={settings.outletName}
+        whatsappNumber={settings.whatsappNumber}
         onAdjustItem={handleAdjustItemById}
         onRemoveItem={handleRemoveCartItem}
         onClearCart={handleClearCart}
-        onSendWhatsApp={handleSendWhatsApp}
+        onSaveOrderRecord={handleSaveOrderRecord}
+        onNotify={showToast}
       />
 
       <OrderHistoryView
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
         history={orderHistory}
+        whatsappNumber={settings.whatsappNumber}
         onRepeatOrder={handleRepeatOrder}
         onDeleteOrder={handleDeleteHistoryOrder}
+        onNotify={showToast}
       />
 
       <ManageCatalogModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         products={products}
-        initialCategory={selectedCategory}
+        initialCategory={selectedCategory === 'SELECTED' ? 'All' : selectedCategory}
         onAddProduct={handleAddProduct}
         onDeleteProduct={handleDeleteProduct}
         onImportProducts={handleImportProducts}
@@ -599,6 +622,12 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
         onSave={handleSaveSettings}
+      />
+
+      <HelpModal
+        isOpen={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        whatsappNumber={settings.whatsappNumber}
       />
     </div>
   );

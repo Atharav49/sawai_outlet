@@ -1,15 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   X,
   Plus,
   Minus,
   Trash2,
   Send,
-  Copy,
-  Check,
+  Download,
+  Loader2,
   Store,
   Calendar,
   MessageSquareText,
+  Images,
 } from 'lucide-react';
 import {
   buildWhatsAppOrderMessage,
@@ -17,57 +18,133 @@ import {
   formatNumber,
   formatTotalsDisplay,
   getUnitDisplay,
+  sanitizePhoneNumber,
 } from '../utils/orderUtils';
+import {
+  downloadImageFiles,
+  generateOrderSlipPngFiles,
+} from '../utils/slipImageGenerator';
+import OrderSlipPages, { paginateSlipItems } from './OrderSlipImage';
 
 export default function OrderReviewDrawer({
   isOpen,
   onClose,
   summary,
   defaultOutletName,
+  whatsappNumber,
   onAdjustItem,
   onRemoveItem,
   onClearCart,
-  onSendWhatsApp,
+  onSaveOrderRecord,
+  onNotify,
 }) {
   const [outletName, setOutletName] = useState(defaultOutletName);
   const [orderDate, setOrderDate] = useState(() => formatDateDDMMYYYY());
   const [note, setNote] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const pageRefs = useRef([]);
 
   useEffect(() => {
     if (isOpen) {
-      setOutletName(defaultOutletName || 'सवाई मसाले आउटलेट');
+      setOutletName(defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट');
       setOrderDate(formatDateDDMMYYYY());
+      setIsGenerating(false);
     }
   }, [isOpen, defaultOutletName]);
 
   if (!isOpen) return null;
 
+  const cleanOutlet =
+    outletName.trim() || defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट';
+  const cleanDate = orderDate.trim() || formatDateDDMMYYYY();
+  const cleanNote = note.trim();
+  const slipCount = paginateSlipItems(summary.items).length;
+
   const messagePreview = buildWhatsAppOrderMessage({
-    outletName,
-    orderDate,
+    outletName: cleanOutlet,
+    orderDate: cleanDate,
     summary,
-    note,
+    note: cleanNote,
   });
 
-  const handleCopy = async () => {
+  const buildPngFiles = () =>
+    generateOrderSlipPngFiles({
+      pageElements: pageRefs.current.slice(0, slipCount),
+    });
+
+  const handleDownloadOnly = async () => {
+    if (isGenerating || summary.items.length === 0) return;
+    setIsGenerating(true);
     try {
-      await navigator.clipboard.writeText(messagePreview);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      const imageFiles = await buildPngFiles();
+      downloadImageFiles(imageFiles);
+      onNotify?.(
+        imageFiles.length > 1
+          ? `${imageFiles.length} ऑर्डर स्लिप इमेजेस डाउनलोड झाल्या!`
+          : 'ऑर्डर स्लिप इमेज डाउनलोड झाली!'
+      );
     } catch {
-      // Clipboard API fallback ignored
+      onNotify?.('स्लिप इमेज तयार करताना त्रुटी आली, पुन्हा प्रयत्न करा.');
+    } finally {
+      setIsGenerating(false);
     }
   };
 
-  const handleSubmit = () => {
-    onSendWhatsApp({
-      outletName: outletName.trim() || defaultOutletName || 'सवाई मसाले आउटलेट',
-      orderDate: orderDate.trim() || formatDateDDMMYYYY(),
-      note: note.trim(),
-      message: messagePreview,
-    });
-    setNote('');
+  const handleShareImages = async () => {
+    if (isGenerating || summary.items.length === 0) return;
+    setIsGenerating(true);
+
+    try {
+      const imageFiles = await buildPngFiles();
+
+      if (navigator.canShare && navigator.canShare({ files: imageFiles })) {
+        try {
+          await navigator.share({
+            files: imageFiles,
+            title: 'Sawai Masale Order',
+          });
+          onSaveOrderRecord({
+            outletName: cleanOutlet,
+            orderDate: cleanDate,
+            note: cleanNote,
+            message: messagePreview,
+            toastMessage: 'ऑर्डर स्लिप शेअर व हिस्ट्रीमध्ये सेव्ह झाली!',
+          });
+          setNote('');
+          return;
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') {
+            onNotify?.('शेअर रद्द केले.');
+            return;
+          }
+          // Non-abort share error -> fall through to desktop fallback
+        }
+      }
+
+      // Desktop fallback: save history, download each PNG slip, and open WhatsApp
+      onSaveOrderRecord({
+        outletName: cleanOutlet,
+        orderDate: cleanDate,
+        note: cleanNote,
+        message: messagePreview,
+        toastMessage:
+          imageFiles.length > 1
+            ? `${imageFiles.length} PNG स्लिप्स डाउनलोड झाल्या! WhatsApp उघडत आहे...`
+            : 'PNG स्लिप डाउनलोड झाली! WhatsApp उघडत आहे...',
+      });
+      setNote('');
+      downloadImageFiles(imageFiles);
+      const phone = sanitizePhoneNumber(whatsappNumber);
+      const waUrl = `https://wa.me/${phone}`;
+      const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!popup) {
+        window.location.href = waUrl;
+      }
+    } catch {
+      onNotify?.('ऑर्डर स्लिप तयार करताना त्रुटी आली.');
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   return (
@@ -75,16 +152,31 @@ export default function OrderReviewDrawer({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
     >
+      {/* Off-screen fixed-560px 20-item Slip Containers for crisp html2canvas capture */}
       <div
-        className="animate-slide-up flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F8F6F2] shadow-2xl sm:rounded-3xl"
+        aria-hidden="true"
+        className="pointer-events-none fixed -left-[9999px] top-0 opacity-100"
+      >
+        <OrderSlipPages
+          pageRefs={pageRefs}
+          items={summary.items}
+          outletName={cleanOutlet}
+          orderDate={cleanDate}
+          note={cleanNote}
+        />
+      </div>
+
+      <div
+        className="animate-slide-up flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F3EDE2] shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
-        <div className="flex items-center justify-between bg-[#5D1916] px-4 py-3.5 text-white">
+        <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
           <div>
             <h2 className="text-base font-bold">ऑर्डर तपासा (Review Order)</h2>
-            <p className="text-xs text-[#F2C94C]">
-              {summary.itemCount} आयटम्स | एकूण: {formatTotalsDisplay(summary)}
+            <p className="text-xs text-[#F5EAD4]">
+              {summary.itemCount} आयटम्स | एकूण: {formatTotalsDisplay(summary)} •{' '}
+              {slipCount} {slipCount === 1 ? 'Slip' : 'Slips'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -121,7 +213,7 @@ export default function OrderReviewDrawer({
                 type="text"
                 value={outletName}
                 onChange={(e) => setOutletName(e.target.value)}
-                placeholder="सवाई मसाले आउटलेट"
+                placeholder="ओम साई किराणा • सवाई आउटलेट"
                 className="w-full rounded-xl border border-[#D7CFC1] bg-[#F8F6F2] px-3 py-2 text-sm font-semibold text-[#222222] focus:border-[#5D1916] focus:bg-white focus:outline-none"
               />
             </div>
@@ -166,20 +258,20 @@ export default function OrderReviewDrawer({
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                           {item.size && item.size !== 'Standard' && (
-                            <span className="rounded bg-[#5D1916]/10 px-1.5 py-0.5 font-bold text-[#5D1916]">
+                            <span className="rounded border border-[#D5CBB9] bg-transparent px-2 py-0.5 font-medium text-[#2C2117]">
                               {item.size}
                             </span>
                           )}
-                          <span className="font-bold text-[#D32F2F]">
+                          <span className="font-bold text-[#7A1D20]">
                             {formatNumber(item.qty)} {getUnitDisplay(item.unit)}
                           </span>
                           {item.unit === 'kg' && item.packetCount !== null && (
-                            <span className="rounded bg-[#F2C94C]/35 px-1.5 py-0.5 font-semibold text-[#5D1916]">
+                            <span className="rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
                               {formatNumber(item.packetCount)} pkt
                             </span>
                           )}
                           {item.unit === 'packets' && item.weightKg !== null && (
-                            <span className="rounded bg-[#F2C94C]/35 px-1.5 py-0.5 font-semibold text-[#5D1916]">
+                            <span className="rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
                               {formatNumber(item.weightKg)} kg
                             </span>
                           )}
@@ -235,15 +327,27 @@ export default function OrderReviewDrawer({
             />
           </div>
 
-          {/* Compact Preview */}
+          {/* Live Chunked Order Slip Preview */}
           {summary.items.length > 0 && (
             <details className="rounded-2xl border border-[#E5DDD0] bg-white p-3">
-              <summary className="cursor-pointer text-xs font-bold text-[#5D1916]">
-                WhatsApp मेसेज प्रिव्ह्यू पहा (Message Preview)
+              <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[#7A1D20]">
+                <Images className="h-4 w-4" />
+                <span>
+                  Slip Preview (पावती प्रिव्ह्यू • {slipCount}{' '}
+                  {slipCount === 1 ? 'Image' : 'Images'})
+                </span>
               </summary>
-              <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-[#F8F6F2] p-2.5 text-xs leading-relaxed text-[#222222] font-sans">
-                {messagePreview}
-              </pre>
+              <div className="mt-2.5 overflow-x-auto rounded-xl border border-[#E8DFD0] bg-[#E8DFD0]/40 p-2">
+                <div className="min-w-[560px]">
+                  <OrderSlipPages
+                    items={summary.items}
+                    outletName={cleanOutlet}
+                    orderDate={cleanDate}
+                    note={cleanNote}
+                    gap={12}
+                  />
+                </div>
+              </div>
             </details>
           )}
         </div>
@@ -253,31 +357,31 @@ export default function OrderReviewDrawer({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={summary.items.length === 0}
-              onClick={handleCopy}
-              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#D7CFC1] bg-[#F8F6F2] px-3.5 py-3 text-xs font-bold text-[#5D1916] transition active:scale-95 disabled:opacity-40"
+              disabled={summary.items.length === 0 || isGenerating}
+              onClick={handleDownloadOnly}
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#DCD3C1] bg-[#F3EDE2] px-3.5 py-3 text-xs font-bold text-[#3D3126] transition hover:bg-[#EAE0CE] active:scale-95 disabled:opacity-40"
             >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4 text-emerald-700" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4" />
-                  <span>Copy</span>
-                </>
-              )}
+              <Download className="h-4 w-4" />
+              <span>Save PNG</span>
             </button>
 
             <button
               type="button"
-              disabled={summary.items.length === 0}
-              onClick={handleSubmit}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#D32F2F] px-4 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#B71C1C] active:scale-95 disabled:opacity-40"
+              disabled={summary.items.length === 0 || isGenerating}
+              onClick={handleShareImages}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#D9A036] px-4 py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95 disabled:opacity-40"
             >
-              <Send className="h-4 w-4" />
-              <span>Send Order on WhatsApp</span>
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>इमेज तयार होत आहे...</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  <span>WhatsApp वर ऑर्डर पाठवा</span>
+                </>
+              )}
             </button>
           </div>
         </div>

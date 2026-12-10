@@ -18,7 +18,6 @@ function PackSizeInputRow({
   isFlexible,
   onSetQty,
   onSetUnit,
-  onCollapse,
 }) {
   const qty = Number(entry?.qty || 0);
   const unit = resolveOrderUnit(product.unitType, size, entry?.unit);
@@ -81,36 +80,37 @@ function PackSizeInputRow({
     if (e.key === 'Enter') {
       e.preventDefault();
       e.currentTarget.blur();
-      onCollapse?.();
     }
   };
 
   return (
     <div
       className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition ${
-        qty > 0 ? 'bg-[#FDF8EC] ring-1 ring-[#F2C94C]' : 'bg-[#F8F6F2]'
+        qty > 0
+          ? 'bg-[#FDF8EE] ring-1 ring-[#D9A036]'
+          : 'bg-[#F3EDE2]/65'
       }`}
     >
-      {/* Left: Pack size label + subtle conversion badge */}
+      {/* Left: Pack size pill + subtle gold-tan conversion tag */}
       <div className="flex min-w-0 items-center gap-2">
         <span
-          className={`inline-flex min-w-[54px] items-center justify-center rounded-lg px-2 py-1 text-xs font-bold ${
+          className={`inline-flex min-w-[54px] items-center justify-center rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
             qty > 0
-              ? 'bg-[#5D1916] text-[#F2C94C]'
-              : 'border border-[#DFD7C8] bg-white text-[#5D1916]'
+              ? 'border-[#C28923] bg-[#D9A036] text-[#1A120B]'
+              : 'border-[#D5CBB9] bg-transparent text-[#2C2117]'
           }`}
         >
           {size}
         </span>
 
         {packetCount !== null && qty > 0 && (
-          <span className="truncate rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
+          <span className="truncate rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
             = {formatNumber(packetCount)} pkt
           </span>
         )}
 
         {weightKg !== null && qty > 0 && (
-          <span className="truncate rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
+          <span className="truncate rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
             = {formatNumber(weightKg)} kg
           </span>
         )}
@@ -129,14 +129,15 @@ function PackSizeInputRow({
           value={rawValue}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
+          onClick={(e) => e.stopPropagation()}
           onFocus={(e) => e.target.select()}
-          className={`h-10 w-20 rounded-xl border bg-white px-2.5 text-right text-sm font-bold text-[#222222] placeholder:font-normal placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#D32F2F] ${
-            qty > 0 ? 'border-[#D32F2F]' : 'border-[#D7CFC1]'
+          className={`h-10 w-20 rounded-lg border bg-white px-2.5 text-right text-sm font-bold text-[#1A120B] placeholder:font-normal placeholder:text-[#7A7065] focus:outline-none focus:ring-2 focus:ring-[#D9A036] ${
+            qty > 0 ? 'border-[#C28923]' : 'border-[#D5CBB9]'
           }`}
         />
 
         {isFlexible ? (
-          <div className="inline-flex rounded-xl border border-[#DFD7C8] bg-white p-0.5">
+          <div className="inline-flex rounded-lg border border-[#D5CBB9] bg-white p-0.5">
             {FLEXIBLE_UNITS.map((u) => {
               const active = unit === u.id;
               return (
@@ -144,10 +145,10 @@ function PackSizeInputRow({
                   key={u.id}
                   type="button"
                   onClick={() => onSetUnit(product, size, u.id)}
-                  className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                  className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition ${
                     active
-                      ? 'bg-[#5D1916] text-[#F2C94C]'
-                      : 'text-neutral-600 hover:bg-neutral-100'
+                      ? 'bg-[#D9A036] text-[#1A120B]'
+                      : 'text-[#3D3126] hover:bg-[#F3EDE2]'
                   }`}
                 >
                   {u.displayLabel}
@@ -157,7 +158,7 @@ function PackSizeInputRow({
           </div>
         ) : (
           <span
-            className={`text-xs font-bold text-[#5D1916] ${
+            className={`text-xs font-bold text-[#3D3126] ${
               isPacketMode ? 'min-w-[46px]' : 'min-w-[22px]'
             }`}
           >
@@ -174,7 +175,6 @@ export default function ProductCard({
   cart,
   isExpanded,
   onToggleExpand,
-  onCollapse,
   onSetQty,
   onSetUnit,
 }) {
@@ -208,9 +208,9 @@ export default function ProductCard({
   return (
     <article
       data-product-card-id={product.id}
-      className={`overflow-hidden rounded-2xl bg-white shadow-2xs transition border ${
+      className={`overflow-hidden rounded-2xl bg-white shadow-sm transition border ${
         hasSelectedItems
-          ? 'border-[#E6DFD3] border-l-4 border-l-[#D32F2F]'
+          ? 'border-[#DCD3C1] border-l-4 border-l-[#D9A036]'
           : 'border-[#E6DFD3]'
       }`}
     >
@@ -219,17 +219,17 @@ export default function ProductCard({
         type="button"
         onClick={onToggleExpand}
         aria-expanded={isExpanded}
-        className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition hover:bg-[#F8F6F2]/60 active:bg-[#F8F6F2]"
+        className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition hover:bg-[#F3EDE2]/45 active:bg-[#F3EDE2]/70"
       >
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[15px] font-bold leading-snug text-[#222222]">
+          <h2 className="truncate text-[15px] font-bold leading-snug text-[#1A120B]">
             {product.nameMr}
           </h2>
           <div className="mt-1 flex items-center gap-1.5 overflow-hidden">
-            <span className="inline-flex shrink-0 items-center rounded bg-[#F2C94C]/40 px-1.5 py-0.5 text-[10px] font-bold text-[#5D1916]">
+            <span className="inline-flex shrink-0 items-center rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
               {product.brand || 'सवाई'}
             </span>
-            <span className="truncate text-[11px] font-medium text-neutral-500">
+            <span className="truncate text-[11px] font-medium text-[#7A7065]">
               {sizes.join(' • ')}
             </span>
           </div>
@@ -237,15 +237,15 @@ export default function ProductCard({
 
         <div className="flex max-w-[54%] shrink-0 items-center gap-1.5">
           {!isExpanded && hasSelectedItems && (
-            <span className="truncate rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-900 ring-1 ring-emerald-300">
+            <span className="truncate rounded-full border border-[#C28923]/60 bg-[#D9A036] px-2.5 py-1 text-[11px] font-bold text-[#1A120B]">
               {collapsedSummaryText}
             </span>
           )}
           <span
             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition ${
               isExpanded
-                ? 'bg-[#5D1916] text-[#F2C94C]'
-                : 'bg-[#F8F6F2] text-[#5D1916]'
+                ? 'bg-[#7A1D20] text-white'
+                : 'bg-[#F3EDE2] text-[#3D3126]'
             }`}
           >
             {isExpanded ? (
@@ -264,7 +264,10 @@ export default function ProductCard({
         }`}
       >
         <div className="overflow-hidden">
-          <div className="space-y-2 border-t border-[#F2EDE4] px-3 py-2.5">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="space-y-2 border-t border-[#F3EDE2] px-3 py-2.5"
+          >
             {sizes.map((size) => {
               const key = makeCartKey(product.id, size);
               return (
@@ -276,7 +279,6 @@ export default function ProductCard({
                   isFlexible={isFlexible}
                   onSetQty={onSetQty}
                   onSetUnit={onSetUnit}
-                  onCollapse={onCollapse}
                 />
               );
             })}

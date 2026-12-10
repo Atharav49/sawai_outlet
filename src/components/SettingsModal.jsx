@@ -36,10 +36,10 @@ export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
       onClick={onClose}
     >
       <div
-        className="animate-slide-up w-full max-w-md overflow-hidden rounded-t-3xl bg-[#F8F6F2] shadow-2xl sm:rounded-3xl"
+        className="animate-slide-up w-full max-w-md overflow-hidden rounded-t-3xl bg-[#F3EDE2] shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between bg-[#5D1916] px-4 py-3.5 text-white">
+        <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
           <h2 className="text-base font-bold">सेटिंग्ज (Outlet Settings)</h2>
           <button
             type="button"
@@ -95,7 +95,7 @@ export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
             </button>
             <button
               type="submit"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D32F2F] px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-[#B71C1C] active:scale-95"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#D9A036] px-4 py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95"
             >
               <Save className="h-4 w-4" />
               <span>सेव्ह करा (Save Settings)</span>

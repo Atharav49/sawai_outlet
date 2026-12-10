@@ -126,10 +126,10 @@ export default function ManageCatalogModal({
       onClick={onClose}
     >
       <div
-        className="animate-slide-up flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[#F8F6F2] shadow-2xl sm:rounded-3xl"
+        className="animate-slide-up flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[#F3EDE2] shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between bg-[#5D1916] px-4 py-3.5 text-white">
+        <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
           <h2 className="text-base font-bold">कॅटलॉग व्यवस्थापन (Manage Catalog)</h2>
           <button
             type="button"
@@ -157,8 +157,8 @@ export default function ManageCatalogModal({
               }}
               className={`rounded-xl py-2 text-xs font-bold transition ${
                 mode === tab.id
-                  ? 'bg-[#5D1916] text-[#F2C94C]'
-                  : 'bg-[#F8F6F2] text-neutral-600 hover:bg-neutral-200/70'
+                  ? 'bg-[#7A1D20] text-white'
+                  : 'bg-[#F3EDE2] text-[#3D3126] hover:bg-[#EAE0CE]'
               }`}
             >
               {tab.label}
@@ -278,10 +278,10 @@ export default function ManageCatalogModal({
                         key={sz}
                         type="button"
                         onClick={() => toggleSize(sz)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
                           active
-                            ? 'bg-[#F2C94C] text-[#5D1916]'
-                            : 'border border-[#D7CFC1] bg-white text-neutral-600'
+                            ? 'border-[#C28923] bg-[#D9A036] text-[#1A120B]'
+                            : 'border-[#D5CBB9] bg-transparent text-[#2C2117]'
                         }`}
                       >
                         {sz}
@@ -295,7 +295,7 @@ export default function ManageCatalogModal({
                         key={custom}
                         type="button"
                         onClick={() => toggleSize(custom)}
-                        className="rounded-lg bg-[#F2C94C] px-2.5 py-1.5 text-xs font-bold text-[#5D1916]"
+                        className="rounded-lg border border-[#C28923] bg-[#D9A036] px-2.5 py-1.5 text-xs font-bold text-[#1A120B]"
                       >
                         {custom} ×
                       </button>
@@ -307,12 +307,12 @@ export default function ManageCatalogModal({
                     value={customSize}
                     onChange={(e) => setCustomSize(e.target.value)}
                     placeholder="इतर साईझ (उदा. 250gm, 2Kg)"
-                    className="flex-1 rounded-xl border border-[#D7CFC1] bg-white px-3 py-2 text-xs focus:border-[#5D1916] focus:outline-none"
+                    className="flex-1 rounded-xl border border-[#D7CFC1] bg-white px-3 py-2 text-xs focus:border-[#7A1D20] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={addCustomSize}
-                    className="rounded-xl bg-[#5D1916] px-3 py-2 text-xs font-bold text-white"
+                    className="rounded-lg bg-[#7A1D20] px-3 py-2 text-xs font-bold text-white"
                   >
                     जोडा
                   </button>
@@ -321,7 +321,7 @@ export default function ManageCatalogModal({
 
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D32F2F] py-3 text-sm font-bold text-white shadow-md active:scale-95"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D9A036] py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95"
               >
                 <Plus className="h-4 w-4" />
                 <span>कॅटलॉगमध्ये सेव्ह करा</span>
@@ -391,7 +391,7 @@ export default function ManageCatalogModal({
               <button
                 type="button"
                 onClick={handleImportSubmit}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D32F2F] py-3 text-sm font-bold text-white shadow-md active:scale-95"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D9A036] py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95"
               >
                 <Upload className="h-4 w-4" />
                 <span>JSON उत्पादने जोडा</span>

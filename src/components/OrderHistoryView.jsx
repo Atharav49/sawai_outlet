@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   X,
   RotateCcw,
@@ -8,18 +8,74 @@ import {
   ShoppingBag,
   ChevronDown,
   ChevronUp,
+  Images,
+  Download,
+  Send,
+  Loader2,
 } from 'lucide-react';
 import {
+  calculatePacketCount,
+  calculateWeightKgFromPackets,
+  formatDateDDMMYYYY,
   formatDateTimeReadable,
   formatNumber,
   formatTotalsDisplay,
   getUnitDisplay,
+  sanitizePhoneNumber,
 } from '../utils/orderUtils';
+import {
+  downloadImageFiles,
+  generateOrderSlipPngFiles,
+} from '../utils/slipImageGenerator';
+import OrderSlipPages, { paginateSlipItems } from './OrderSlipImage';
 
-function HistoryOrderCard({ order, onRepeatOrder, onDeleteOrder }) {
+function extractOrderDateDDMMYYYY(order) {
+  if (typeof order?.orderDate === 'string' && order.orderDate.trim()) {
+    return order.orderDate.trim();
+  }
+  if (typeof order?.date === 'string') {
+    const match = order.date.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+    if (match) return match[1];
+  }
+  if (order?.createdAt) {
+    return formatDateDDMMYYYY(new Date(order.createdAt));
+  }
+  return formatDateDDMMYYYY();
+}
+
+function normalizeHistoryItems(items = []) {
+  return (Array.isArray(items) ? items : []).map((item) => {
+    const qty = item.qty ?? item.quantity ?? 0;
+    const packetCount =
+      item.packetCount !== undefined
+        ? item.packetCount
+        : item.unit === 'kg'
+        ? calculatePacketCount(qty, item.size)
+        : null;
+    const weightKg =
+      item.weightKg !== undefined
+        ? item.weightKg
+        : item.unit === 'packets'
+        ? calculateWeightKgFromPackets(qty, item.size)
+        : null;
+    return {
+      ...item,
+      qty,
+      packetCount,
+      weightKg,
+    };
+  });
+}
+
+function HistoryOrderCard({
+  order,
+  onRepeatOrder,
+  onDeleteOrder,
+  onPreviewSlips,
+}) {
   const [expanded, setExpanded] = useState(false);
 
-  const items = Array.isArray(order.items) ? order.items : [];
+  const items = normalizeHistoryItems(order.items);
   const itemCount = order.summary?.itemCount ?? items.length;
   const totalsText = formatTotalsDisplay({
     totalKg: order.totalWeightKg ?? order.summary?.totalKg ?? 0,
@@ -43,7 +99,7 @@ function HistoryOrderCard({ order, onRepeatOrder, onDeleteOrder }) {
           </p>
         </div>
 
-        <span className="shrink-0 rounded-lg bg-[#F2C94C]/40 px-2.5 py-1 text-xs font-bold text-[#5D1916]">
+        <span className="shrink-0 rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
           {itemCount} {itemCount === 1 ? 'Item' : 'Items'} • {totalsText}
         </span>
       </div>
@@ -65,32 +121,29 @@ function HistoryOrderCard({ order, onRepeatOrder, onDeleteOrder }) {
       {expanded && (
         <div className="mt-2 rounded-xl border border-[#F2EDE4] bg-[#FDFBF7] p-2.5">
           <ul className="space-y-1.5 text-xs text-[#222222]">
-            {items.map((item, idx) => {
-              const qty = item.quantity ?? item.qty ?? 0;
-              return (
-                <li
-                  key={`${order.id}-${idx}`}
-                  className="flex items-baseline justify-between gap-2"
-                >
-                  <span className="truncate">
-                    <span className="font-semibold text-[#5D1916]">{idx + 1}.</span>{' '}
-                    {item.nameMr}{' '}
-                    {item.size && item.size !== 'Standard' && (
-                      <span className="text-neutral-500">({item.size})</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 font-bold text-[#5D1916]">
-                    {formatNumber(qty)} {getUnitDisplay(item.unit)}
-                    {item.unit === 'kg' && item.packetCount != null
-                      ? ` (${formatNumber(item.packetCount)} pkt)`
-                      : ''}
-                    {item.unit === 'packets' && item.weightKg != null
-                      ? ` (${formatNumber(item.weightKg)} kg)`
-                      : ''}
-                  </span>
-                </li>
-              );
-            })}
+            {items.map((item, idx) => (
+              <li
+                key={`${order.id}-${idx}`}
+                className="flex items-baseline justify-between gap-2"
+              >
+                <span className="truncate">
+                  <span className="font-semibold text-[#5D1916]">{idx + 1}.</span>{' '}
+                  {item.nameMr}{' '}
+                  {item.size && item.size !== 'Standard' && (
+                    <span className="text-neutral-500">({item.size})</span>
+                  )}
+                </span>
+                <span className="shrink-0 font-bold text-[#5D1916]">
+                  {formatNumber(item.qty)} {getUnitDisplay(item.unit)}
+                  {item.unit === 'kg' && item.packetCount != null
+                    ? ` (${formatNumber(item.packetCount)} pkt)`
+                    : ''}
+                  {item.unit === 'packets' && item.weightKg != null
+                    ? ` (${formatNumber(item.weightKg)} kg)`
+                    : ''}
+                </span>
+              </li>
+            ))}
           </ul>
 
           {order.note && (
@@ -101,12 +154,13 @@ function HistoryOrderCard({ order, onRepeatOrder, onDeleteOrder }) {
         </div>
       )}
 
-      {/* Action Buttons: Repeat Order & Delete */}
-      <div className="mt-3 flex items-center justify-between gap-2">
+      {/* Action Buttons: Delete, PNG Slips, Repeat Order */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => onDeleteOrder(order.id)}
-          className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-[#D32F2F] transition hover:bg-red-100 active:scale-95"
+          aria-label="Delete order"
+          className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-[#D32F2F] transition hover:bg-red-100 active:scale-95"
         >
           <Trash2 className="h-3.5 w-3.5" />
           <span>Delete</span>
@@ -114,14 +168,182 @@ function HistoryOrderCard({ order, onRepeatOrder, onDeleteOrder }) {
 
         <button
           type="button"
+          onClick={() => onPreviewSlips(order)}
+          className="inline-flex items-center gap-1 rounded-xl border border-[#DCD3C1] bg-[#F3EDE2] px-3 py-2 text-xs font-bold text-[#3D3126] transition hover:bg-[#EAE0CE] active:scale-95"
+        >
+          <Images className="h-3.5 w-3.5 text-[#7A1D20]" />
+          <span>स्लिप इमेज</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => onRepeatOrder(order)}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D32F2F] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#B71C1C] active:scale-95"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#D9A036] px-3 py-2 text-xs font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          <span>पुन्हा ऑर्डर करा (Repeat Order)</span>
+          <span>पुन्हा ऑर्डर करा</span>
         </button>
       </div>
     </article>
+  );
+}
+
+function HistorySlipPreviewOverlay({ order, whatsappNumber, onClose, onNotify }) {
+  const [isGenerating, setIsGenerating] = useState(false);
+  const pageRefs = useRef([]);
+
+  if (!order) return null;
+
+  const items = normalizeHistoryItems(order.items);
+  const orderDate = extractOrderDateDDMMYYYY(order);
+  const slipCount = paginateSlipItems(items).length;
+
+  const buildPngFiles = () =>
+    generateOrderSlipPngFiles({
+      pageElements: pageRefs.current.slice(0, slipCount),
+    });
+
+  const handleDownloadSlips = async () => {
+    if (isGenerating || items.length === 0) return;
+    setIsGenerating(true);
+    try {
+      const imageFiles = await buildPngFiles();
+      downloadImageFiles(imageFiles);
+      onNotify?.(
+        imageFiles.length > 1
+          ? `${imageFiles.length} ऑर्डर स्लिप इमेजेस डाउनलोड झाल्या!`
+          : 'ऑर्डर स्लिप इमेज डाउनलोड झाली!'
+      );
+    } catch {
+      onNotify?.('स्लिप इमेज तयार करताना त्रुटी आली.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleShareSlips = async () => {
+    if (isGenerating || items.length === 0) return;
+    setIsGenerating(true);
+    try {
+      const imageFiles = await buildPngFiles();
+      if (navigator.canShare && navigator.canShare({ files: imageFiles })) {
+        try {
+          await navigator.share({
+            files: imageFiles,
+            title: 'Sawai Masale Order',
+          });
+          onNotify?.('ऑर्डर स्लिप शेअर केली!');
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      downloadImageFiles(imageFiles);
+      const phone = sanitizePhoneNumber(whatsappNumber);
+      const waUrl = `https://wa.me/${phone}`;
+      const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!popup) {
+        window.location.href = waUrl;
+      }
+      onNotify?.('स्लिप इमेज डाउनलोड झाली! WhatsApp उघडत आहे...');
+    } catch {
+      onNotify?.('स्लिप इमेज तयार करताना त्रुटी आली.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/65 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      {/* Off-screen fixed-560px 20-item capture containers */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -left-[9999px] top-0 opacity-100"
+      >
+        <OrderSlipPages
+          pageRefs={pageRefs}
+          items={items}
+          outletName={order.outletName}
+          orderDate={orderDate}
+          note={order.note}
+        />
+      </div>
+
+      <div
+        className="animate-slide-up flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F3EDE2] shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
+          <div>
+            <h3 className="text-base font-bold">ऑर्डर स्लिप (PNG Slips)</h3>
+            <p className="text-xs text-[#F5EAD4]">
+              {orderDate} • {slipCount} {slipCount === 1 ? 'Slip' : 'Slips'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close slip preview"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-auto p-3.5">
+          <div className="overflow-x-auto rounded-xl border border-[#DCD3C1] bg-[#E8DFD0]/50 p-2">
+            <div className="min-w-[560px]">
+              <OrderSlipPages
+                items={items}
+                outletName={order.outletName}
+                orderDate={orderDate}
+                note={order.note}
+                gap={12}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 border-t border-[#E0D8CA] bg-white p-3.5">
+          <button
+            type="button"
+            disabled={isGenerating}
+            onClick={handleDownloadSlips}
+            className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#DCD3C1] bg-[#F3EDE2] px-4 py-3 text-xs font-bold text-[#3D3126] transition hover:bg-[#EAE0CE] active:scale-95 disabled:opacity-40"
+          >
+            {isGenerating ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            <span>Save PNG</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isGenerating}
+            onClick={handleShareSlips}
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#D9A036] px-4 py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95 disabled:opacity-40"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>इमेज तयार होत आहे...</span>
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                <span>WhatsApp वर ऑर्डर पाठवा</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -129,69 +351,83 @@ export default function OrderHistoryView({
   isOpen,
   onClose,
   history,
+  whatsappNumber,
   onRepeatOrder,
   onDeleteOrder,
+  onNotify,
 }) {
+  const [previewOrder, setPreviewOrder] = useState(null);
+
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs sm:items-center sm:p-4"
-      onClick={onClose}
-    >
+    <>
       <div
-        className="animate-slide-up flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F8F6F2] shadow-2xl sm:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs sm:items-center sm:p-4"
+        onClick={onClose}
       >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between bg-[#5D1916] px-4 py-3.5 text-white">
-          <div>
-            <h2 className="text-base font-bold">मागील ऑर्डर (Order History)</h2>
-            <p className="text-xs text-[#F2C94C]">
-              {history.length} सेव्ह ऑर्डर • Repeat दाबून पुन्हा ऑर्डर करा
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close order history"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Scrollable History List */}
-        <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
-          {history.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D7CFC1] bg-white p-8 text-center">
-              <ShoppingBag className="mx-auto h-10 w-10 text-[#5D1916]/30" />
-              <p className="mt-2 text-sm font-bold text-[#222222]">
-                अद्याप कोणतीही मागील ऑर्डर सेव्ह नाही
+        <div
+          className="animate-slide-up flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F3EDE2] shadow-2xl sm:rounded-3xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Modal Header */}
+          <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
+            <div>
+              <h2 className="text-base font-bold">मागील ऑर्डर (Order History)</h2>
+              <p className="text-xs text-[#F5EAD4]">
+                {history.length} सेव्ह ऑर्डर • स्लिप पहा किंवा पुन्हा ऑर्डर करा
               </p>
-              <p className="mt-1 text-xs text-neutral-500">
-                WhatsApp वर ऑर्डर पाठवल्यानंतर ती येथे आपोआप सेव्ह होईल.
-              </p>
-              <button
-                type="button"
-                onClick={onClose}
-                className="mt-4 rounded-xl bg-[#D32F2F] px-4 py-2.5 text-xs font-bold text-white shadow-sm active:scale-95"
-              >
-                नवीन ऑर्डर बनवा
-              </button>
             </div>
-          ) : (
-            history.map((order) => (
-              <HistoryOrderCard
-                key={order.id}
-                order={order}
-                onRepeatOrder={onRepeatOrder}
-                onDeleteOrder={onDeleteOrder}
-              />
-            ))
-          )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close order history"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Scrollable History List */}
+          <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+            {history.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D7CFC1] bg-white p-8 text-center">
+                <ShoppingBag className="mx-auto h-10 w-10 text-[#5D1916]/30" />
+                <p className="mt-2 text-sm font-bold text-[#222222]">
+                  अद्याप कोणतीही मागील ऑर्डर सेव्ह नाही
+                </p>
+                <p className="mt-1 text-xs text-neutral-500">
+                  WhatsApp वर ऑर्डर पाठवल्यानंतर ती येथे आपोआप सेव्ह होईल.
+                </p>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="mt-4 rounded-lg bg-[#D9A036] px-4 py-2.5 text-xs font-bold text-[#1A120B] shadow-sm hover:bg-[#C28923] active:scale-95"
+                >
+                  नवीन ऑर्डर बनवा
+                </button>
+              </div>
+            ) : (
+              history.map((order) => (
+                <HistoryOrderCard
+                  key={order.id}
+                  order={order}
+                  onRepeatOrder={onRepeatOrder}
+                  onDeleteOrder={onDeleteOrder}
+                  onPreviewSlips={setPreviewOrder}
+                />
+              ))
+            )}
+          </div>
         </div>
       </div>
-    </div>
+
+      <HistorySlipPreviewOverlay
+        order={previewOrder}
+        whatsappNumber={whatsappNumber}
+        onClose={() => setPreviewOrder(null)}
+        onNotify={onNotify}
+      />
+    </>
   );
 }

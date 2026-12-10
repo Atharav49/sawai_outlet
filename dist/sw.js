@@ -1,9 +1,10 @@
-const CACHE_NAME = 'sawai-order-book-v4';
+const CACHE_NAME = 'sawai-order-book-v13';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
   '/sawai-logo.jpg',
+  '/stone-bg.jpg',
 ];
 
 self.addEventListener('install', (event) => {
