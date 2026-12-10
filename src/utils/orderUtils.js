@@ -209,6 +209,13 @@ function getWeekdayLabel(dateStr) {
   return WHATSAPP_WEEKDAYS[new Date().getDay()];
 }
 
+export function formatPendingItemLine(item) {
+  const sizePart =
+    item.size && item.size !== 'Standard' ? ` (${item.size})` : '';
+  const notePart = item.note && item.note.trim() ? ` - ${item.note.trim()}` : '';
+  return `• ${item.nameMr}${sizePart}${notePart}`;
+}
+
 /**
  * Formats a clean, structured WhatsApp order message for direct chat fallback.
  */
@@ -217,6 +224,7 @@ export function buildWhatsAppOrderMessage({
   orderDate,
   summary,
   note,
+  pendingItems = [],
 }) {
   const divider = '────────────────────';
   const cleanDate = orderDate || formatDateDDMMYYYY();
@@ -257,6 +265,14 @@ export function buildWhatsAppOrderMessage({
 
   if (note && note.trim()) {
     lines.push(`टिप: ${note.trim()}`);
+  }
+
+  if (Array.isArray(pendingItems) && pendingItems.length > 0) {
+    lines.push('');
+    lines.push('⚠️ *मागील ऑर्डरमधील बाकी माल (Pending Items to Send):*');
+    pendingItems.forEach((pending) => {
+      lines.push(formatPendingItemLine(pending));
+    });
   }
 
   return lines.join('\n');

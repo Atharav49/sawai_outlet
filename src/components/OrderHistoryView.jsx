@@ -12,6 +12,8 @@ import {
   Download,
   Send,
   Loader2,
+  AlertTriangle,
+  Check,
 } from 'lucide-react';
 import {
   buildWhatsAppOrderMessage,
@@ -70,6 +72,9 @@ function normalizeHistoryItems(items = []) {
 
 function HistoryOrderCard({
   order,
+  pendingItemsMap,
+  onTogglePendingItem,
+  onUpdatePendingNote,
   onRepeatOrder,
   onDeleteOrder,
   onPreviewSlips,
@@ -78,6 +83,7 @@ function HistoryOrderCard({
 
   const items = normalizeHistoryItems(order.items);
   const itemCount = order.summary?.itemCount ?? items.length;
+  const orderDate = extractOrderDateDDMMYYYY(order);
   const totalsText = formatTotalsDisplay({
     totalKg: order.totalWeightKg ?? order.summary?.totalKg ?? 0,
     totalPkts: order.totalPackets ?? order.summary?.totalPkts ?? 0,
@@ -85,6 +91,11 @@ function HistoryOrderCard({
   });
   const displayDate =
     order.date || (order.createdAt ? formatDateTimeReadable(order.createdAt) : '');
+
+  const orderPendingCount = items.reduce((count, item) => {
+    const key = `${order.id}__${item.productId}__${item.size}`;
+    return pendingItemsMap.has(key) ? count + 1 : count;
+  }, 0);
 
   return (
     <article className="rounded-2xl border border-[#E6DFD3] bg-white p-3.5 shadow-xs">
@@ -100,9 +111,17 @@ function HistoryOrderCard({
           </p>
         </div>
 
-        <span className="shrink-0 rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
-          {itemCount} {itemCount === 1 ? 'Item' : 'Items'} • {totalsText}
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span className="rounded bg-[#F5EAD4] px-2 py-0.5 text-xs font-medium text-[#8C621C]">
+            {itemCount} {itemCount === 1 ? 'Item' : 'Items'} • {totalsText}
+          </span>
+          {orderPendingCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-[#7A1D20] border border-[#D9A036]/60">
+              <AlertTriangle className="h-3 w-3 text-[#D9A036]" />
+              <span>{orderPendingCount} बाकी</span>
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Expandable Item List Toggle */}
@@ -121,30 +140,92 @@ function HistoryOrderCard({
 
       {expanded && (
         <div className="mt-2 rounded-xl border border-[#F2EDE4] bg-[#FDFBF7] p-2.5">
-          <ul className="space-y-1.5 text-xs text-[#222222]">
-            {items.map((item, idx) => (
-              <li
-                key={`${order.id}-${idx}`}
-                className="flex items-baseline justify-between gap-2"
-              >
-                <span className="truncate">
-                  <span className="font-semibold text-[#5D1916]">{idx + 1}.</span>{' '}
-                  {item.nameMr}{' '}
-                  {item.size && item.size !== 'Standard' && (
-                    <span className="text-neutral-500">({item.size})</span>
+          <ul className="space-y-2 text-xs text-[#222222]">
+            {items.map((item, idx) => {
+              const pendingId = `${order.id}__${item.productId}__${item.size}`;
+              const pendingEntry = pendingItemsMap.get(pendingId);
+              const isPending = Boolean(pendingEntry);
+
+              return (
+                <li
+                  key={`${order.id}-${idx}`}
+                  className={`rounded-lg p-2 transition ${
+                    isPending
+                      ? 'border border-[#D9A036] bg-[#FAF6EE]'
+                      : 'border border-transparent'
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-[#5D1916]">{idx + 1}.</span>{' '}
+                      <span className="font-medium">{item.nameMr}</span>{' '}
+                      {item.size && item.size !== 'Standard' && (
+                        <span className="text-neutral-500">({item.size})</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 font-bold text-[#5D1916]">
+                      {formatNumber(item.qty)} {getUnitDisplay(item.unit)}
+                      {item.unit === 'kg' && item.packetCount != null
+                        ? ` (${formatNumber(item.packetCount)} pkt)`
+                        : ''}
+                      {item.unit === 'packets' && item.weightKg != null
+                        ? ` (${formatNumber(item.weightKg)} kg)`
+                        : ''}
+                    </span>
+                  </div>
+
+                  {/* Mark Missing / Not Received Toggle */}
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onTogglePendingItem({
+                          id: pendingId,
+                          orderId: order.id,
+                          orderDate,
+                          productId: item.productId,
+                          nameMr: item.nameMr,
+                          size: item.size,
+                          orderedQty: item.qty,
+                          orderedUnit: item.unit,
+                        })
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition active:scale-95 ${
+                        isPending
+                          ? 'bg-[#D9A036] text-[#1A120B]'
+                          : 'border border-[#DCD3C1] bg-white text-[#7A7065] hover:border-[#D9A036] hover:text-[#521412]'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs border ${
+                          isPending
+                            ? 'border-[#1A120B] bg-[#1A120B] text-white'
+                            : 'border-[#B8AEA0] bg-white'
+                        }`}
+                      >
+                        {isPending && <Check className="h-2.5 w-2.5" />}
+                      </span>
+                      <span>न मिळालेले (Not Received / Pending)</span>
+                    </button>
+                  </div>
+
+                  {/* Optional Short Note Input when marked pending */}
+                  {isPending && (
+                    <div className="mt-1.5">
+                      <input
+                        type="text"
+                        value={pendingEntry.note || ''}
+                        onChange={(e) =>
+                          onUpdatePendingNote(pendingId, e.target.value)
+                        }
+                        placeholder="टीप लिहा: उदा. 2 kg बाकी किंवा स्टॉक नसल्याने आले नाही"
+                        className="w-full rounded-lg border border-[#D4A537]/70 bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#1A120B] placeholder:text-[#7A7065] focus:border-[#521412] focus:outline-none"
+                      />
+                    </div>
                   )}
-                </span>
-                <span className="shrink-0 font-bold text-[#5D1916]">
-                  {formatNumber(item.qty)} {getUnitDisplay(item.unit)}
-                  {item.unit === 'kg' && item.packetCount != null
-                    ? ` (${formatNumber(item.packetCount)} pkt)`
-                    : ''}
-                  {item.unit === 'packets' && item.weightKg != null
-                    ? ` (${formatNumber(item.weightKg)} kg)`
-                    : ''}
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
 
           {order.note && (
@@ -430,6 +511,9 @@ export default function OrderHistoryView({
   isOpen,
   onClose,
   history,
+  pendingItems = [],
+  onTogglePendingItem,
+  onUpdatePendingNote,
   whatsappNumber,
   onRepeatOrder,
   onDeleteOrder,
@@ -438,6 +522,8 @@ export default function OrderHistoryView({
   const [previewOrder, setPreviewOrder] = useState(null);
 
   if (!isOpen) return null;
+
+  const pendingItemsMap = new Map(pendingItems.map((p) => [p.id, p]));
 
   return (
     <>
@@ -491,6 +577,9 @@ export default function OrderHistoryView({
                 <HistoryOrderCard
                   key={order.id}
                   order={order}
+                  pendingItemsMap={pendingItemsMap}
+                  onTogglePendingItem={onTogglePendingItem}
+                  onUpdatePendingNote={onUpdatePendingNote}
                   onRepeatOrder={onRepeatOrder}
                   onDeleteOrder={onDeleteOrder}
                   onPreviewSlips={setPreviewOrder}

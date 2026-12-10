@@ -1,4 +1,8 @@
-import { formatNumber, getUnitDisplay } from '../utils/orderUtils';
+import {
+  formatNumber,
+  formatPendingItemLine,
+  getUnitDisplay,
+} from '../utils/orderUtils';
 
 const WEEKDAYS = [
   'Sunday',
@@ -78,6 +82,7 @@ export function OrderSlipPage({
   outletName,
   orderDate,
   note,
+  pendingItems = [],
   pageRef,
 }) {
   const dayOfWeek = getDayOfWeekFromDDMMYYYY(orderDate);
@@ -268,6 +273,34 @@ export function OrderSlipPage({
           )}
         </div>
       )}
+
+      {/* Highlighted Pending Items Box on Last Slip */}
+      {isLastPage && Array.isArray(pendingItems) && pendingItems.length > 0 && (
+        <div
+          style={{
+            marginTop: '10px',
+            backgroundColor: '#FAF6EE',
+            borderTop: '2px solid #D9A036',
+            borderRight: '1px solid #E8DFD0',
+            borderBottom: '1px solid #E8DFD0',
+            borderLeft: '1px solid #E8DFD0',
+            borderRadius: '0 0 6px 6px',
+            padding: '8px 12px',
+            fontSize: '12px',
+            color: '#521412',
+            lineHeight: 1.45,
+          }}
+        >
+          <div style={{ fontWeight: 700, marginBottom: '4px' }}>
+            ⚠️ मागील ऑर्डरमधील बाकी माल (Pending Items to Send):
+          </div>
+          {pendingItems.map((pending, idx) => (
+            <div key={pending.id || idx} style={{ fontWeight: 600 }}>
+              {formatPendingItemLine(pending)}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -280,6 +313,7 @@ export default function OrderSlipPages({
   outletName,
   orderDate,
   note,
+  pendingItems = [],
   pageRefs,
   gap = 0,
 }) {
@@ -310,6 +344,7 @@ export default function OrderSlipPages({
           outletName={outletName}
           orderDate={orderDate}
           note={note}
+          pendingItems={pendingItems}
         />
       ))}
     </div>

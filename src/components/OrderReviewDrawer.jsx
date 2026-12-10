@@ -11,6 +11,8 @@ import {
   Calendar,
   MessageSquareText,
   Images,
+  AlertTriangle,
+  Check,
 } from 'lucide-react';
 import {
   buildWhatsAppOrderMessage,
@@ -32,6 +34,9 @@ export default function OrderReviewDrawer({
   summary,
   defaultOutletName,
   whatsappNumber,
+  pendingItems = [],
+  includePendingInNextOrder = false,
+  onToggleIncludePending,
   onAdjustItem,
   onRemoveItem,
   onClearCart,
@@ -65,6 +70,7 @@ export default function OrderReviewDrawer({
     outletName.trim() || defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट';
   const cleanDate = orderDate.trim() || formatDateDDMMYYYY();
   const cleanNote = note.trim();
+  const includedPendingItems = includePendingInNextOrder ? pendingItems : [];
   const slipCount = paginateSlipItems(summary.items).length;
 
   // Pre-generate 20-item PNG slip File objects on open / order changes
@@ -102,7 +108,16 @@ export default function OrderReviewDrawer({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [isOpen, summary.items, cleanOutlet, cleanDate, cleanNote, slipCount]);
+  }, [
+    isOpen,
+    summary.items,
+    cleanOutlet,
+    cleanDate,
+    cleanNote,
+    slipCount,
+    includePendingInNextOrder,
+    pendingItems,
+  ]);
 
   if (!isOpen) return null;
 
@@ -111,6 +126,7 @@ export default function OrderReviewDrawer({
     orderDate: cleanDate,
     summary,
     note: cleanNote,
+    pendingItems: includedPendingItems,
   });
 
   const openDirectWhatsAppFallback = () => {
@@ -231,6 +247,7 @@ export default function OrderReviewDrawer({
           outletName={cleanOutlet}
           orderDate={cleanDate}
           note={cleanNote}
+          pendingItems={includedPendingItems}
         />
       </div>
 
@@ -395,6 +412,33 @@ export default function OrderReviewDrawer({
             />
           </div>
 
+          {/* Optional Pending Items Inclusion Toggle */}
+          {pendingItems.length > 0 && (
+            <div className="rounded-2xl border border-[#D9A036] bg-[#FAF6EE] p-3">
+              <button
+                type="button"
+                onClick={onToggleIncludePending}
+                className="flex w-full items-center justify-between gap-2 text-left"
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-[#521412]">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#D9A036]" />
+                  <span>
+                    मागील बाकी माल ({pendingItems.length} आयटम्स) स्लिपवर जोडा
+                  </span>
+                </div>
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                    includePendingInNextOrder
+                      ? 'border-[#1A120B] bg-[#D9A036] text-[#1A120B]'
+                      : 'border-[#B8AEA0] bg-white'
+                  }`}
+                >
+                  {includePendingInNextOrder && <Check className="h-3.5 w-3.5" />}
+                </span>
+              </button>
+            </div>
+          )}
+
           {/* Live Chunked Order Slip Preview */}
           {summary.items.length > 0 && (
             <details className="rounded-2xl border border-[#E5DDD0] bg-white p-3">
@@ -412,6 +456,7 @@ export default function OrderReviewDrawer({
                     outletName={cleanOutlet}
                     orderDate={cleanDate}
                     note={cleanNote}
+                    pendingItems={includedPendingItems}
                     gap={12}
                   />
                 </div>

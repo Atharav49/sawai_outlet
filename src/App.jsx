@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Plus, SearchX, CheckCircle2, ShoppingBag } from 'lucide-react';
+import { Plus, SearchX, CheckCircle2, ShoppingBag, AlertTriangle } from 'lucide-react';
 import {
   CATALOG_SEED_VERSION,
   CATEGORIES,
@@ -24,11 +24,14 @@ import ManageCatalogModal from './components/ManageCatalogModal';
 import SettingsModal from './components/SettingsModal';
 import HelpModal from './components/HelpModal';
 import UpdateBanner from './components/UpdateBanner';
+import PendingItemsBanner from './components/PendingItemsBanner';
 
 const CART_STORAGE_KEY = 'sawai_active_cart';
 const LEGACY_CART_STORAGE_KEY = 'sawai_draft_cart_v1';
 const HISTORY_STORAGE_KEY = 'sawai_order_history';
 const LEGACY_HISTORY_STORAGE_KEY = 'sawai_order_history_v1';
+const PENDING_ITEMS_STORAGE_KEY = 'sawai_pending_items';
+const INCLUDE_PENDING_STORAGE_KEY = 'sawai_include_pending';
 
 function readInitialWithMigration(primaryKey, legacyKey, fallback) {
   try {
@@ -85,6 +88,11 @@ export default function App() {
     readInitialWithMigration(HISTORY_STORAGE_KEY, LEGACY_HISTORY_STORAGE_KEY, [])
   );
   const [settings, setSettings] = useLocalStorage('sawai_settings_v1', DEFAULT_SETTINGS);
+  const [pendingItems, setPendingItems] = useLocalStorage(PENDING_ITEMS_STORAGE_KEY, []);
+  const [includePendingInNextOrder, setIncludePendingInNextOrder] = useLocalStorage(
+    INCLUDE_PENDING_STORAGE_KEY,
+    false
+  );
 
   // Auto-migrate old default or empty WhatsApp number in localStorage
   useEffect(() => {
@@ -134,6 +142,8 @@ export default function App() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isPendingBannerDismissed, setIsPendingBannerDismissed] = useState(false);
+  const [showClearPendingPrompt, setShowClearPendingPrompt] = useState(false);
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [toast, setToast] = useState(null);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -356,7 +366,65 @@ export default function App() {
     setOrderHistory(updatedHistory);
     setCart({});
     setIsReviewOpen(false);
+    if (includePendingInNextOrder && pendingItems.length > 0) {
+      setShowClearPendingPrompt(true);
+    }
     showToast(toastMessage || 'ऑर्डर सेव्ह झाली आणि WhatsApp उघडले!');
+  };
+
+  const handleTogglePendingItem = (itemPayload) => {
+    setPendingItems((prev) => {
+      const exists = prev.some((p) => p.id === itemPayload.id);
+      if (exists) {
+        return prev.filter((p) => p.id !== itemPayload.id);
+      }
+      setIsPendingBannerDismissed(false);
+      return [
+        {
+          ...itemPayload,
+          note: '',
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ];
+    });
+  };
+
+  const handleUpdatePendingNote = (pendingId, noteText) => {
+    setPendingItems((prev) =>
+      prev.map((p) => (p.id === pendingId ? { ...p, note: noteText } : p))
+    );
+  };
+
+  const handleResolvePendingItem = (pendingId) => {
+    setPendingItems((prev) => {
+      const next = prev.filter((p) => p.id !== pendingId);
+      if (next.length === 0) {
+        setIncludePendingInNextOrder(false);
+        setShowClearPendingPrompt(false);
+      }
+      return next;
+    });
+    showToast('बाकी आयटम क्लिअर केला!');
+  };
+
+  const handleClearAllPending = () => {
+    setPendingItems([]);
+    setIncludePendingInNextOrder(false);
+    setShowClearPendingPrompt(false);
+    showToast('सर्व बाकी माल क्लिअर केला!');
+  };
+
+  const handleToggleIncludePending = () => {
+    setIncludePendingInNextOrder((prev) => {
+      const next = !prev;
+      showToast(
+        next
+          ? 'बाकी माल पुढच्या ऑर्डर स्लिपवर जोडला!'
+          : 'बाकी माल पुढच्या ऑर्डरमधून काढला.'
+      );
+      return next;
+    });
   };
 
   const handleOpenHistory = () => {
@@ -480,16 +548,39 @@ export default function App() {
           cartSummary.itemCount > 0 ? 'pb-28' : 'pb-10'
         }`}
       >
+        {/* Pending Items Reminder Banner */}
+        <PendingItemsBanner
+          pendingItems={pendingItems}
+          includePendingInNextOrder={includePendingInNextOrder}
+          isDismissed={isPendingBannerDismissed}
+          onToggleIncludePending={handleToggleIncludePending}
+          onResolvePendingItem={handleResolvePendingItem}
+          onClearAllPending={handleClearAllPending}
+          onDismissBanner={() => setIsPendingBannerDismissed(true)}
+        />
+
         {/* Quick Summary Strip */}
         <div className="mb-2.5 flex items-center justify-between px-0.5 text-xs font-medium text-[#F3EDE2] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-          <span>
-            {filteredProducts.length} उत्पादने
-            {selectedCategory === 'SELECTED'
-              ? ' • निवडलेले'
-              : selectedCategory !== 'All'
-              ? ` • ${selectedCategory}`
-              : ''}
-          </span>
+          <div className="flex items-center gap-2">
+            <span>
+              {filteredProducts.length} उत्पादने
+              {selectedCategory === 'SELECTED'
+                ? ' • निवडलेले'
+                : selectedCategory !== 'All'
+                ? ` • ${selectedCategory}`
+                : ''}
+            </span>
+            {pendingItems.length > 0 && isPendingBannerDismissed && (
+              <button
+                type="button"
+                onClick={() => setIsPendingBannerDismissed(false)}
+                className="inline-flex items-center gap-1 rounded-full border border-[#D9A036] bg-[#FAF6EE] px-2 py-0.5 text-[11px] font-bold text-[#521412]"
+              >
+                <AlertTriangle className="h-3 w-3 text-[#D9A036]" />
+                <span>{pendingItems.length} बाकी माल</span>
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             {searchQuery && (
               <button
@@ -593,6 +684,9 @@ export default function App() {
         summary={cartSummary}
         defaultOutletName={settings.outletName}
         whatsappNumber={settings.whatsappNumber}
+        pendingItems={pendingItems}
+        includePendingInNextOrder={includePendingInNextOrder}
+        onToggleIncludePending={handleToggleIncludePending}
         onAdjustItem={handleAdjustItemById}
         onRemoveItem={handleRemoveCartItem}
         onClearCart={handleClearCart}
@@ -604,6 +698,9 @@ export default function App() {
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
         history={orderHistory}
+        pendingItems={pendingItems}
+        onTogglePendingItem={handleTogglePendingItem}
+        onUpdatePendingNote={handleUpdatePendingNote}
         whatsappNumber={settings.whatsappNumber}
         onRepeatOrder={handleRepeatOrder}
         onDeleteOrder={handleDeleteHistoryOrder}
@@ -641,6 +738,51 @@ export default function App() {
         onRefresh={applyUpdate}
         onDismiss={dismissUpdate}
       />
+
+      {/* Post-Send Prompt to Clear Included Pending Items */}
+      {showClearPendingPrompt && pendingItems.length > 0 && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-4 backdrop-blur-xs sm:items-center"
+          onClick={() => setShowClearPendingPrompt(false)}
+        >
+          <div
+            className="animate-slide-up w-full max-w-md rounded-2xl border border-[#D9A036] bg-[#FAF6EE] p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#D9A036]" />
+              <div>
+                <h3 className="text-sm font-bold text-[#521412]">
+                  मागील बाकी माल क्लिअर करायचा का?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#3D3126]">
+                  तुम्ही {pendingItems.length} बाकी आयटम्स नवीन ऑर्डर स्लिपवर जोडले होते. ते पुन्हा येऊ नयेत म्हणून आता यादीतून क्लिअर करायचे का?
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3.5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIncludePendingInNextOrder(false);
+                  setShowClearPendingPrompt(false);
+                }}
+                className="flex-1 rounded-lg border border-[#DCD3C1] bg-white px-3 py-2.5 text-xs font-bold text-[#3D3126] transition hover:bg-[#F3EDE2]"
+              >
+                बाकी ठेवा
+              </button>
+              <button
+                type="button"
+                onClick={handleClearAllPending}
+                className="flex-1 rounded-lg bg-[#D9A036] px-3 py-2.5 text-xs font-bold text-[#1A120B] shadow-xs transition hover:bg-[#C28923]"
+              >
+                हो, क्लिअर करा
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
