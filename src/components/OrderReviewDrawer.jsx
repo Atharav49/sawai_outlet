@@ -41,24 +41,70 @@ export default function OrderReviewDrawer({
   const [outletName, setOutletName] = useState(defaultOutletName);
   const [orderDate, setOrderDate] = useState(() => formatDateDDMMYYYY());
   const [note, setNote] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [preparedFiles, setPreparedFiles] = useState([]);
+  const [isPreparingSlips, setIsPreparingSlips] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [currentSlipIndex, setCurrentSlipIndex] = useState(0);
   const pageRefs = useRef([]);
+  const generationIdRef = useRef(0);
 
   useEffect(() => {
     if (isOpen) {
       setOutletName(defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट');
       setOrderDate(formatDateDDMMYYYY());
-      setIsGenerating(false);
+      setCurrentSlipIndex(0);
+      setIsSharing(false);
+    } else {
+      setPreparedFiles([]);
+      setIsPreparingSlips(false);
+      setCurrentSlipIndex(0);
     }
   }, [isOpen, defaultOutletName]);
-
-  if (!isOpen) return null;
 
   const cleanOutlet =
     outletName.trim() || defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट';
   const cleanDate = orderDate.trim() || formatDateDDMMYYYY();
   const cleanNote = note.trim();
   const slipCount = paginateSlipItems(summary.items).length;
+
+  // Pre-generate 20-item PNG slip File objects on open / order changes
+  // so navigator.share executes synchronously within the user tap gesture.
+  useEffect(() => {
+    if (!isOpen || summary.items.length === 0) {
+      setPreparedFiles([]);
+      setIsPreparingSlips(false);
+      return;
+    }
+
+    const requestId = ++generationIdRef.current;
+    setIsPreparingSlips(true);
+    setCurrentSlipIndex(0);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const files = await generateOrderSlipPngFiles({
+          pageElements: pageRefs.current.slice(0, slipCount),
+        });
+        if (generationIdRef.current === requestId) {
+          setPreparedFiles(files);
+        }
+      } catch {
+        if (generationIdRef.current === requestId) {
+          setPreparedFiles([]);
+        }
+      } finally {
+        if (generationIdRef.current === requestId) {
+          setIsPreparingSlips(false);
+        }
+      }
+    }, 80);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, summary.items, cleanOutlet, cleanDate, cleanNote, slipCount]);
+
+  if (!isOpen) return null;
 
   const messagePreview = buildWhatsAppOrderMessage({
     outletName: cleanOutlet,
@@ -67,85 +113,107 @@ export default function OrderReviewDrawer({
     note: cleanNote,
   });
 
-  const buildPngFiles = () =>
-    generateOrderSlipPngFiles({
-      pageElements: pageRefs.current.slice(0, slipCount),
+  const openDirectWhatsAppFallback = () => {
+    onSaveOrderRecord({
+      outletName: cleanOutlet,
+      orderDate: cleanDate,
+      note: cleanNote,
+      message: messagePreview,
+      toastMessage: 'ऑर्डर सेव्ह झाली! WhatsApp उघडत आहे...',
     });
+    setNote('');
 
-  const handleDownloadOnly = async () => {
-    if (isGenerating || summary.items.length === 0) return;
-    setIsGenerating(true);
+    const phone = sanitizePhoneNumber(whatsappNumber);
+    const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(messagePreview)}`;
+    const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    if (!popup) {
+      window.location.href = waUrl;
+    }
+  };
+
+  const handleManualSaveImages = async () => {
+    if (summary.items.length === 0 || isPreparingSlips) return;
     try {
-      const imageFiles = await buildPngFiles();
-      downloadImageFiles(imageFiles);
+      const files =
+        preparedFiles.length > 0
+          ? preparedFiles
+          : await generateOrderSlipPngFiles({
+              pageElements: pageRefs.current.slice(0, slipCount),
+            });
+      downloadImageFiles(files);
       onNotify?.(
-        imageFiles.length > 1
-          ? `${imageFiles.length} ऑर्डर स्लिप इमेजेस डाउनलोड झाल्या!`
-          : 'ऑर्डर स्लिप इमेज डाउनलोड झाली!'
+        files.length > 1
+          ? `${files.length} स्लिप इमेजेस सेव्ह झाल्या!`
+          : 'स्लिप इमेज सेव्ह झाली!'
       );
     } catch {
-      onNotify?.('स्लिप इमेज तयार करताना त्रुटी आली, पुन्हा प्रयत्न करा.');
-    } finally {
-      setIsGenerating(false);
+      onNotify?.('स्लिप इमेज सेव्ह करताना त्रुटी आली.');
     }
   };
 
-  const handleShareImages = async () => {
-    if (isGenerating || summary.items.length === 0) return;
-    setIsGenerating(true);
+  const handleSendSlip = async () => {
+    if (summary.items.length === 0 || isPreparingSlips || isSharing) return;
 
-    try {
-      const imageFiles = await buildPngFiles();
+    const slipFile = preparedFiles[currentSlipIndex] || preparedFiles[0];
+    const canShareFile =
+      Boolean(slipFile) &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [slipFile] });
 
-      if (navigator.canShare && navigator.canShare({ files: imageFiles })) {
-        try {
-          await navigator.share({
-            files: imageFiles,
-            title: 'Sawai Masale Order',
-          });
-          onSaveOrderRecord({
-            outletName: cleanOutlet,
-            orderDate: cleanDate,
-            note: cleanNote,
-            message: messagePreview,
-            toastMessage: 'ऑर्डर स्लिप शेअर व हिस्ट्रीमध्ये सेव्ह झाली!',
-          });
-          setNote('');
+    if (canShareFile) {
+      setIsSharing(true);
+      try {
+        await navigator.share({
+          files: [slipFile],
+          title:
+            preparedFiles.length > 1
+              ? `Sawai Masale Order (Slip ${currentSlipIndex + 1}/${preparedFiles.length})`
+              : 'Sawai Masale Order',
+        });
+
+        const nextIdx = currentSlipIndex + 1;
+        if (nextIdx < preparedFiles.length) {
+          setCurrentSlipIndex(nextIdx);
+          onNotify?.(
+            `Slip ${currentSlipIndex + 1} पाठवली! आता Slip ${nextIdx + 1} पाठवण्यासाठी बटण दाबा.`
+          );
           return;
-        } catch (shareErr) {
-          if (shareErr?.name === 'AbortError') {
-            onNotify?.('शेअर रद्द केले.');
-            return;
-          }
-          // Non-abort share error -> fall through to desktop fallback
         }
-      }
 
-      // Desktop fallback: save history, download each PNG slip, and open WhatsApp
-      onSaveOrderRecord({
-        outletName: cleanOutlet,
-        orderDate: cleanDate,
-        note: cleanNote,
-        message: messagePreview,
-        toastMessage:
-          imageFiles.length > 1
-            ? `${imageFiles.length} PNG स्लिप्स डाउनलोड झाल्या! WhatsApp उघडत आहे...`
-            : 'PNG स्लिप डाउनलोड झाली! WhatsApp उघडत आहे...',
-      });
-      setNote('');
-      downloadImageFiles(imageFiles);
-      const phone = sanitizePhoneNumber(whatsappNumber);
-      const waUrl = `https://wa.me/${phone}`;
-      const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
-      if (!popup) {
-        window.location.href = waUrl;
+        onSaveOrderRecord({
+          outletName: cleanOutlet,
+          orderDate: cleanDate,
+          note: cleanNote,
+          message: messagePreview,
+          toastMessage: 'ऑर्डर स्लिप पाठवली व हिस्ट्रीमध्ये सेव्ह झाली!',
+        });
+        setNote('');
+        return;
+      } catch (shareErr) {
+        if (shareErr?.name === 'AbortError') {
+          onNotify?.('शेअर रद्द केले.');
+          return;
+        }
+        // Non-abort share error -> fall back cleanly to direct WhatsApp text chat (no gallery download)
+      } finally {
+        setIsSharing(false);
       }
-    } catch {
-      onNotify?.('ऑर्डर स्लिप तयार करताना त्रुटी आली.');
-    } finally {
-      setIsGenerating(false);
     }
+
+    // In-app browser / unsupported browser fallback: direct WhatsApp chat with structured text
+    openDirectWhatsAppFallback();
   };
+
+  const primaryButtonLabel = isPreparingSlips
+    ? 'स्लिप तयार होत आहे...'
+    : isSharing
+    ? 'WhatsApp उघडत आहे...'
+    : preparedFiles.length > 1 && currentSlipIndex > 0
+    ? `पुढची स्लिप पाठवा (Slip ${currentSlipIndex + 1}/${preparedFiles.length})`
+    : preparedFiles.length > 1
+    ? `WhatsApp वर स्लिप पाठवा (Slip 1/${preparedFiles.length})`
+    : 'WhatsApp वर स्लिप पाठवा';
 
   return (
     <div
@@ -353,37 +421,30 @@ export default function OrderReviewDrawer({
         </div>
 
         {/* Sticky Drawer Footer */}
-        <div className="border-t border-[#E0D8CA] bg-white p-3.5">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={summary.items.length === 0 || isGenerating}
-              onClick={handleDownloadOnly}
-              className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#DCD3C1] bg-[#F3EDE2] px-3.5 py-3 text-xs font-bold text-[#3D3126] transition hover:bg-[#EAE0CE] active:scale-95 disabled:opacity-40"
-            >
-              <Download className="h-4 w-4" />
-              <span>Save PNG</span>
-            </button>
+        <div className="space-y-2 border-t border-[#E0D8CA] bg-white p-3.5">
+          <button
+            type="button"
+            disabled={summary.items.length === 0 || isPreparingSlips || isSharing}
+            onClick={handleSendSlip}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#D9A036] px-4 py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95 disabled:opacity-50"
+          >
+            {isPreparingSlips || isSharing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span>{primaryButtonLabel}</span>
+          </button>
 
-            <button
-              type="button"
-              disabled={summary.items.length === 0 || isGenerating}
-              onClick={handleShareImages}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#D9A036] px-4 py-3 text-sm font-bold text-[#1A120B] shadow-sm transition hover:bg-[#C28923] active:scale-95 disabled:opacity-40"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>इमेज तयार होत आहे...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  <span>WhatsApp वर ऑर्डर पाठवा</span>
-                </>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={summary.items.length === 0 || isPreparingSlips || isSharing}
+            onClick={handleManualSaveImages}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DCD3C1] bg-[#F3EDE2] px-3.5 py-2 text-xs font-bold text-[#3D3126] transition hover:bg-[#EAE0CE] active:scale-95 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>इमेज सेव्ह करा (Save Slip Image)</span>
+          </button>
         </div>
       </div>
     </div>

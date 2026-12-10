@@ -8,6 +8,7 @@ import {
   mergeCatalogWithSeed,
 } from './data/products';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
 import {
   formatDateTimeDDMMYYYYAmPm,
   makeCartKey,
@@ -22,6 +23,7 @@ import OrderHistoryView from './components/OrderHistoryView';
 import ManageCatalogModal from './components/ManageCatalogModal';
 import SettingsModal from './components/SettingsModal';
 import HelpModal from './components/HelpModal';
+import UpdateBanner from './components/UpdateBanner';
 
 const CART_STORAGE_KEY = 'sawai_active_cart';
 const LEGACY_CART_STORAGE_KEY = 'sawai_draft_cart_v1';
@@ -135,6 +137,8 @@ export default function App() {
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [toast, setToast] = useState(null);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const { updateAvailable, isUpdating, applyUpdate, dismissUpdate } =
+    useServiceWorkerUpdate();
 
   useEffect(() => {
     const handleBeforeInstall = (e) => {
@@ -628,6 +632,14 @@ export default function App() {
         isOpen={isHelpOpen}
         onClose={() => setIsHelpOpen(false)}
         whatsappNumber={settings.whatsappNumber}
+      />
+
+      <UpdateBanner
+        visible={updateAvailable}
+        hasCartBar={cartSummary.itemCount > 0}
+        isUpdating={isUpdating}
+        onRefresh={applyUpdate}
+        onDismiss={dismissUpdate}
       />
     </div>
   );

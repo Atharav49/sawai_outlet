@@ -210,7 +210,7 @@ function getWeekdayLabel(dateStr) {
 }
 
 /**
- * Formats a compact WhatsApp order summary with PDF attachment prompt.
+ * Formats a clean, structured WhatsApp order message for direct chat fallback.
  */
 export function buildWhatsAppOrderMessage({
   outletName,
@@ -223,8 +223,6 @@ export function buildWhatsAppOrderMessage({
   const dayName = getWeekdayLabel(cleanDate);
 
   const lines = [
-    '📄 ऑर्डर PDF स्लिप डाउनलोड झाली आहे (कृपया 📎 मधून PDF जोडा)',
-    '',
     '*सवाई मसाले - नवीन ऑर्डर*',
     `📅 तारीख: ${cleanDate} | ${dayName}`,
     `🏪 दुकान: ${outletName?.trim() || 'ओम साई किराणा • सवाई आउटलेट'}`,
