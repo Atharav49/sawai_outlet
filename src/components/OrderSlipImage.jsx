@@ -79,6 +79,7 @@ export function OrderSlipPage({
   pageNumber,
   totalPages,
   startIndex,
+  brandMr,
   outletName,
   orderDate,
   note,
@@ -101,7 +102,7 @@ export function OrderSlipPage({
         boxSizing: 'border-box',
       }}
     >
-      {/* Top Header Box: English Date + Day, plus Slip X / Total badge if > 1 page */}
+      {/* Top Header Box: Active Brand + Date + Day, plus Slip X / Total badge if > 1 page */}
       <div
         style={{
           backgroundColor: '#FAF6EE',
@@ -115,15 +116,30 @@ export function OrderSlipPage({
           gap: '12px',
         }}
       >
-        <div
-          style={{
-            color: '#1A120B',
-            fontWeight: 700,
-            fontSize: '15px',
-            lineHeight: 1.3,
-          }}
-        >
-          Date: {orderDate} &nbsp;|&nbsp; {dayOfWeek}
+        <div style={{ textAlign: hasMultipleSlips ? 'left' : 'center' }}>
+          {brandMr && (
+            <div
+              style={{
+                color: '#521412',
+                fontWeight: 700,
+                fontSize: '15px',
+                lineHeight: 1.25,
+                marginBottom: '2px',
+              }}
+            >
+              {brandMr}
+            </div>
+          )}
+          <div
+            style={{
+              color: '#1A120B',
+              fontWeight: 700,
+              fontSize: '14px',
+              lineHeight: 1.3,
+            }}
+          >
+            Date: {orderDate} &nbsp;|&nbsp; {dayOfWeek}
+          </div>
         </div>
 
         {hasMultipleSlips && (
@@ -310,6 +326,7 @@ export function OrderSlipPage({
  */
 export default function OrderSlipPages({
   items = [],
+  brandMr,
   outletName,
   orderDate,
   note,
@@ -341,6 +358,7 @@ export default function OrderSlipPages({
           pageNumber={page.pageNumber}
           totalPages={page.totalPages}
           startIndex={page.startIndex}
+          brandMr={brandMr}
           outletName={outletName}
           orderDate={orderDate}
           note={note}

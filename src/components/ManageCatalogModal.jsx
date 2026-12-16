@@ -2,13 +2,15 @@ import { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Upload, RotateCcw } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 
-const PRESET_SIZES = ['1Kg', '500gm', '350gm', '200gm', '100gm', '50gm', '25gm', 'Standard'];
-const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c !== 'All');
+const PRESET_SIZES = ['1Kg', '500gm', '350gm', '300gm', '250gm', '200gm', '100gm', '50gm', '25gm', 'Standard'];
+const DEFAULT_PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c !== 'All');
 
 export default function ManageCatalogModal({
   isOpen,
   onClose,
   products,
+  activeBrand = 'Sawai',
+  brands = [],
   initialCategory,
   onAddProduct,
   onDeleteProduct,
@@ -18,8 +20,8 @@ export default function ManageCatalogModal({
   const [mode, setMode] = useState('add'); // 'add' | 'list' | 'import'
   const [nameMr, setNameMr] = useState('');
   const [keywordsEn, setKeywordsEn] = useState('');
-  const [brand, setBrand] = useState('सवाई');
-  const [category, setCategory] = useState(PRODUCT_CATEGORIES[0]);
+  const [brand, setBrand] = useState(activeBrand);
+  const [category, setCategory] = useState(DEFAULT_PRODUCT_CATEGORIES[0]);
   const [unitType, setUnitType] = useState('gram_packs');
   const [selectedSizes, setSelectedSizes] = useState(['500gm', '200gm']);
   const [customSize, setCustomSize] = useState('');
@@ -27,18 +29,41 @@ export default function ManageCatalogModal({
   const [error, setError] = useState('');
   const [listFilter, setListFilter] = useState('');
 
+  // Derive categories available in the catalog (prioritizing the selected brand's categories)
+  const brandCategories = Array.from(
+    new Set([
+      ...products
+        .filter((p) => (p.brand || 'Sawai') === brand)
+        .map((p) => p.category)
+        .filter(Boolean),
+      ...DEFAULT_PRODUCT_CATEGORIES,
+    ])
+  );
+
   useEffect(() => {
     if (isOpen) {
       setError('');
-      if (initialCategory && initialCategory !== 'All') {
+      setBrand(activeBrand || 'Sawai');
+      const catsForBrand = products
+        .filter((p) => (p.brand || 'Sawai') === (activeBrand || 'Sawai'))
+        .map((p) => p.category)
+        .filter(Boolean);
+      const fallbackCat = catsForBrand[0] || DEFAULT_PRODUCT_CATEGORIES[0];
+
+      if (initialCategory && initialCategory !== 'All' && initialCategory !== 'SELECTED') {
         setCategory(initialCategory);
-        if (initialCategory === 'Gift Boxes' || initialCategory === 'लोणचे व पापड') {
-          setUnitType('flexible');
-          setSelectedSizes(['Standard']);
-        }
+      } else {
+        setCategory(fallbackCat);
+      }
+      if (initialCategory === 'Gift Boxes' || initialCategory === 'लोणचे व पापड') {
+        setUnitType('flexible');
+        setSelectedSizes(['Standard']);
+      } else {
+        setUnitType('gram_packs');
+        setSelectedSizes(['500gm', '200gm']);
       }
     }
-  }, [isOpen, initialCategory]);
+  }, [isOpen, activeBrand, initialCategory]);
 
   if (!isOpen) return null;
 
@@ -63,12 +88,15 @@ export default function ManageCatalogModal({
       setError('कृपया उत्पादनाचे मराठी नाव टाका.');
       return;
     }
+    const matchedBrand = brands.find((b) => b.brand === brand);
     const finalSizes = selectedSizes.length > 0 ? selectedSizes : ['Standard'];
     onAddProduct({
       id: `custom-${Date.now()}`,
-      brand: brand.trim() || 'सवाई',
+      brand: brand.trim() || 'Sawai',
+      brandMr: matchedBrand?.shortMr || matchedBrand?.brandMr || brand.trim() || 'सवाई',
       category,
       nameMr: nameMr.trim(),
+      nameEn: keywordsEn.trim(),
       keywordsEn: keywordsEn.trim(),
       sizes: finalSizes,
       unitType,
@@ -92,15 +120,21 @@ export default function ManageCatalogModal({
         return;
       }
       onImportProducts(
-        valid.map((p, i) => ({
-          id: p.id || `imp-${Date.now()}-${i}`,
-          brand: p.brand || 'सवाई',
-          category: PRODUCT_CATEGORIES.includes(p.category) ? p.category : PRODUCT_CATEGORIES[0],
-          nameMr: p.nameMr.trim(),
-          keywordsEn: p.keywordsEn || '',
-          sizes: Array.isArray(p.sizes) && p.sizes.length > 0 ? p.sizes : ['Standard'],
-          unitType: p.unitType === 'flexible' ? 'flexible' : 'gram_packs',
-        }))
+        valid.map((p, i) => {
+          const itemBrand = p.brand || activeBrand || 'Sawai';
+          const matched = brands.find((b) => b.brand === itemBrand);
+          return {
+            id: p.id || `imp-${Date.now()}-${i}`,
+            brand: itemBrand,
+            brandMr: p.brandMr || matched?.shortMr || matched?.brandMr || itemBrand,
+            category: p.category || brandCategories[0] || DEFAULT_PRODUCT_CATEGORIES[0],
+            nameMr: p.nameMr.trim(),
+            nameEn: p.nameEn || '',
+            keywordsEn: p.keywordsEn || p.nameEn || '',
+            sizes: Array.isArray(p.sizes) && p.sizes.length > 0 ? p.sizes : ['Standard'],
+            unitType: p.unitType === 'flexible' ? 'flexible' : 'gram_packs',
+          };
+        })
       );
       setJsonInput('');
       setError('');
@@ -115,7 +149,10 @@ export default function ManageCatalogModal({
     const q = listFilter.toLowerCase();
     return (
       p.nameMr.toLowerCase().includes(q) ||
+      (p.nameEn || '').toLowerCase().includes(q) ||
       (p.keywordsEn || '').toLowerCase().includes(q) ||
+      (p.brand || '').toLowerCase().includes(q) ||
+      (p.brandMr || '').toLowerCase().includes(q) ||
       (p.category || '').toLowerCase().includes(q)
     );
   });
@@ -168,7 +205,7 @@ export default function ManageCatalogModal({
 
         <div className="flex-1 overflow-y-auto p-4">
           {error && (
-            <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-[#D32F2F] border border-red-200">
+            <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-[#D32F2F]">
               {error}
             </div>
           )}
@@ -207,13 +244,17 @@ export default function ManageCatalogModal({
                   <label className="mb-1 block text-xs font-bold text-[#5D1916]">
                     ब्रँड (Brand)
                   </label>
-                  <input
-                    type="text"
+                  <select
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
-                    placeholder="सवाई / सोहम"
-                    className="w-full rounded-xl border border-[#D7CFC1] bg-white px-3 py-2 text-sm font-semibold focus:border-[#5D1916] focus:outline-none"
-                  />
+                    className="w-full rounded-xl border border-[#D7CFC1] bg-white px-2.5 py-2 text-sm font-semibold focus:border-[#5D1916] focus:outline-none"
+                  >
+                    {brands.map((b) => (
+                      <option key={b.brand} value={b.brand}>
+                        {b.brandMr} ({b.brand})
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -225,7 +266,7 @@ export default function ManageCatalogModal({
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full rounded-xl border border-[#D7CFC1] bg-white px-2.5 py-2 text-sm font-semibold focus:border-[#5D1916] focus:outline-none"
                   >
-                    {PRODUCT_CATEGORIES.map((cat) => (
+                    {brandCategories.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -248,8 +289,8 @@ export default function ManageCatalogModal({
                         : 'border-[#D7CFC1] bg-white text-[#222222]'
                     }`}
                   >
-                    <p className="font-bold">Gram Packs (kg)</p>
-                    <p className="text-[11px] opacity-80">kg नुसार ऑर्डर व पॅकेट मोजणी</p>
+                    <p className="font-bold">Gram Packs (kg / pkt)</p>
+                    <p className="text-[11px] opacity-80">kg / पॅकेट नुसार ऑर्डर</p>
                   </button>
                   <button
                     type="button"
@@ -359,7 +400,7 @@ export default function ManageCatalogModal({
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-[#222222]">{p.nameMr}</p>
                       <p className="truncate text-[11px] text-neutral-500">
-                        {p.category} • {p.sizes?.join(', ')}
+                        {p.brandMr || p.brand} • {p.category} • {p.sizes?.join(', ')}
                       </p>
                     </div>
                     <button
@@ -379,13 +420,13 @@ export default function ManageCatalogModal({
           {mode === 'import' && (
             <div className="space-y-3">
               <p className="text-xs leading-relaxed text-neutral-600">
-                उत्पादनांची JSON यादी येथे पेस्ट करा (उदा. लोणचे व पापड, सोहम, Gift Boxes). नवीन उत्पादने सध्याच्या कॅटलॉगमध्ये जोडली जातील.
+                उत्पादनांची JSON यादी येथे पेस्ट करा. नवीन उत्पादने सध्याच्या कॅटलॉगमध्ये जोडली जातील.
               </p>
               <textarea
                 rows={7}
                 value={jsonInput}
                 onChange={(e) => setJsonInput(e.target.value)}
-                placeholder={`[\n  {\n    "brand": "सवाई",\n    "category": "लोणचे व पापड",\n    "nameMr": "सवाई उडीद पापड",\n    "keywordsEn": "sawai udid papad",\n    "sizes": ["500gm", "200gm"],\n    "unitType": "flexible"\n  }\n]`}
+                placeholder={`[\n  {\n    "brand": "Shreya",\n    "brandMr": "श्रेया",\n    "category": "पीठ (Flours)",\n    "nameMr": "श्रेया अनारसे पीठ",\n    "nameEn": "Shreya Anarase Pith",\n    "sizes": ["500gm"]\n  }\n]`}
                 className="w-full rounded-xl border border-[#D7CFC1] bg-white p-3 font-mono text-xs focus:border-[#5D1916] focus:outline-none"
               />
               <button

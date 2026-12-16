@@ -32,11 +32,13 @@ export default function OrderReviewDrawer({
   isOpen,
   onClose,
   summary,
+  activeBrandInfo,
   defaultOutletName,
   whatsappNumber,
   pendingItems = [],
   includePendingInNextOrder = false,
   onToggleIncludePending,
+  onSaveBrandNumber,
   onAdjustItem,
   onRemoveItem,
   onClearCart,
@@ -50,6 +52,8 @@ export default function OrderReviewDrawer({
   const [isPreparingSlips, setIsPreparingSlips] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [currentSlipIndex, setCurrentSlipIndex] = useState(0);
+  const [showNumberPrompt, setShowNumberPrompt] = useState(false);
+  const [missingNumberInput, setMissingNumberInput] = useState('');
   const pageRefs = useRef([]);
   const generationIdRef = useRef(0);
 
@@ -59,10 +63,13 @@ export default function OrderReviewDrawer({
       setOrderDate(formatDateDDMMYYYY());
       setCurrentSlipIndex(0);
       setIsSharing(false);
+      setShowNumberPrompt(false);
+      setMissingNumberInput('');
     } else {
       setPreparedFiles([]);
       setIsPreparingSlips(false);
       setCurrentSlipIndex(0);
+      setShowNumberPrompt(false);
     }
   }, [isOpen, defaultOutletName]);
 
@@ -70,6 +77,8 @@ export default function OrderReviewDrawer({
     outletName.trim() || defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट';
   const cleanDate = orderDate.trim() || formatDateDDMMYYYY();
   const cleanNote = note.trim();
+  const brandMr = activeBrandInfo?.brandMr || 'सवाई मसाले';
+  const brandKey = activeBrandInfo?.brand || 'Sawai';
   const includedPendingItems = includePendingInNextOrder ? pendingItems : [];
   const slipCount = paginateSlipItems(summary.items).length;
 
@@ -111,6 +120,7 @@ export default function OrderReviewDrawer({
   }, [
     isOpen,
     summary.items,
+    brandMr,
     cleanOutlet,
     cleanDate,
     cleanNote,
@@ -122,6 +132,7 @@ export default function OrderReviewDrawer({
   if (!isOpen) return null;
 
   const messagePreview = buildWhatsAppOrderMessage({
+    brandMr,
     outletName: cleanOutlet,
     orderDate: cleanDate,
     summary,
@@ -129,7 +140,13 @@ export default function OrderReviewDrawer({
     pendingItems: includedPendingItems,
   });
 
-  const openDirectWhatsAppFallback = () => {
+  const openDirectWhatsAppFallback = (overridePhone) => {
+    const phone = sanitizePhoneNumber(overridePhone ?? whatsappNumber);
+    if (!phone) {
+      setShowNumberPrompt(true);
+      return;
+    }
+
     onSaveOrderRecord({
       outletName: cleanOutlet,
       orderDate: cleanDate,
@@ -139,7 +156,6 @@ export default function OrderReviewDrawer({
     });
     setNote('');
 
-    const phone = sanitizePhoneNumber(whatsappNumber);
     const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(messagePreview)}`;
     const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (!popup) {
@@ -167,7 +183,7 @@ export default function OrderReviewDrawer({
     }
   };
 
-  const handleSendSlip = async () => {
+  const executeSendSlip = async (overridePhone) => {
     if (summary.items.length === 0 || isPreparingSlips || isSharing) return;
 
     const slipFile = preparedFiles[currentSlipIndex] || preparedFiles[0];
@@ -184,8 +200,8 @@ export default function OrderReviewDrawer({
           files: [slipFile],
           title:
             preparedFiles.length > 1
-              ? `Sawai Masale Order (Slip ${currentSlipIndex + 1}/${preparedFiles.length})`
-              : 'Sawai Masale Order',
+              ? `${brandMr} Order (Slip ${currentSlipIndex + 1}/${preparedFiles.length})`
+              : `${brandMr} Order`,
         });
 
         const nextIdx = currentSlipIndex + 1;
@@ -211,14 +227,34 @@ export default function OrderReviewDrawer({
           onNotify?.('शेअर रद्द केले.');
           return;
         }
-        // Non-abort share error -> fall back cleanly to direct WhatsApp text chat (no gallery download)
       } finally {
         setIsSharing(false);
       }
     }
 
-    // In-app browser / unsupported browser fallback: direct WhatsApp chat with structured text
-    openDirectWhatsAppFallback();
+    openDirectWhatsAppFallback(overridePhone);
+  };
+
+  const handleSendSlip = async () => {
+    if (summary.items.length === 0 || isPreparingSlips || isSharing) return;
+    const savedDigits = sanitizePhoneNumber(whatsappNumber);
+    if (!savedDigits && !showNumberPrompt) {
+      setShowNumberPrompt(true);
+      return;
+    }
+    await executeSendSlip(savedDigits);
+  };
+
+  const handleSaveMissingNumberAndSend = async (e) => {
+    e.preventDefault();
+    const cleaned = sanitizePhoneNumber(missingNumberInput);
+    if (!cleaned || cleaned.length < 10) {
+      onNotify?.('कृपया वैध 10 अंकी WhatsApp नंबर टाका.');
+      return;
+    }
+    onSaveBrandNumber?.(brandKey, cleaned);
+    setShowNumberPrompt(false);
+    await executeSendSlip(cleaned);
   };
 
   const primaryButtonLabel = isPreparingSlips
@@ -244,6 +280,7 @@ export default function OrderReviewDrawer({
         <OrderSlipPages
           pageRefs={pageRefs}
           items={summary.items}
+          brandMr={brandMr}
           outletName={cleanOutlet}
           orderDate={cleanDate}
           note={cleanNote}
@@ -258,7 +295,9 @@ export default function OrderReviewDrawer({
         {/* Drawer Header */}
         <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
           <div>
-            <h2 className="text-base font-bold">ऑर्डर तपासा (Review Order)</h2>
+            <h2 className="text-base font-bold">
+              ऑर्डर तपासा ({brandMr})
+            </h2>
             <p className="text-xs text-[#F5EAD4]">
               {summary.itemCount} आयटम्स | एकूण: {formatTotalsDisplay(summary)} •{' '}
               {slipCount} {slipCount === 1 ? 'Slip' : 'Slips'}
@@ -453,6 +492,7 @@ export default function OrderReviewDrawer({
                 <div className="min-w-[560px]">
                   <OrderSlipPages
                     items={summary.items}
+                    brandMr={brandMr}
                     outletName={cleanOutlet}
                     orderDate={cleanDate}
                     note={cleanNote}
@@ -467,6 +507,34 @@ export default function OrderReviewDrawer({
 
         {/* Sticky Drawer Footer */}
         <div className="space-y-2 border-t border-[#E0D8CA] bg-white p-3.5">
+          {showNumberPrompt && (
+            <form
+              onSubmit={handleSaveMissingNumberAndSend}
+              className="space-y-2 rounded-xl border border-[#D9A036] bg-[#FAF6EE] p-3"
+            >
+              <p className="text-xs font-bold text-[#521412]">
+                {brandMr} ({brandKey}) वितरकाचा WhatsApp नंबर सेव्ह केलेला नाही:
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  required
+                  value={missingNumberInput}
+                  onChange={(e) => setMissingNumberInput(e.target.value)}
+                  placeholder="10-digit WhatsApp number"
+                  className="flex-1 rounded-lg border border-[#D7CFC1] bg-white px-2.5 py-2 text-xs font-bold text-[#1A120B] focus:border-[#7A1D20] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#D9A036] px-3 py-2 text-xs font-bold text-[#1A120B] hover:bg-[#C28923]"
+                >
+                  सेव्ह व पाठवा
+                </button>
+              </div>
+            </form>
+          )}
+
           <button
             type="button"
             disabled={summary.items.length === 0 || isPreparingSlips || isSharing}

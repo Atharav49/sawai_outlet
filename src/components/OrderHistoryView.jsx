@@ -101,9 +101,12 @@ function HistoryOrderCard({
     <article className="rounded-2xl border border-[#E6DFD3] bg-white p-3.5 shadow-xs">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#5D1916]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#5D1916]">
             <Calendar className="h-3.5 w-3.5 shrink-0" />
             <span>{displayDate}</span>
+            <span className="rounded bg-[#7A1D20] px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {order.brandMr || order.brand || 'सवाई मसाले'}
+            </span>
           </div>
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-neutral-600">
             <Store className="h-3 w-3 shrink-0" />
@@ -183,6 +186,7 @@ function HistoryOrderCard({
                           id: pendingId,
                           orderId: order.id,
                           orderDate,
+                          brand: order.brand || item.brand || '',
                           productId: item.productId,
                           nameMr: item.nameMr,
                           size: item.size,
@@ -270,7 +274,13 @@ function HistoryOrderCard({
   );
 }
 
-function HistorySlipPreviewOverlay({ order, whatsappNumber, onClose, onNotify }) {
+function HistorySlipPreviewOverlay({
+  order,
+  brandSuppliers = [],
+  whatsappNumber,
+  onClose,
+  onNotify,
+}) {
   const [preparedFiles, setPreparedFiles] = useState([]);
   const [isPreparingSlips, setIsPreparingSlips] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -324,8 +334,10 @@ function HistorySlipPreviewOverlay({ order, whatsappNumber, onClose, onNotify })
     const totalKg = Number(order.totalWeightKg ?? order.summary?.totalKg ?? 0);
     const totalPkts = Number(order.totalPackets ?? order.summary?.totalPkts ?? 0);
     const totalBoxes = Number(order.totalBoxes ?? order.summary?.totalBoxes ?? 0);
+    const brandMr = order.brandMr || order.brand || 'सवाई मसाले';
 
     const orderText = buildWhatsAppOrderMessage({
+      brandMr,
       outletName: order.outletName,
       orderDate,
       summary: {
@@ -338,8 +350,16 @@ function HistorySlipPreviewOverlay({ order, whatsappNumber, onClose, onNotify })
       note: order.note,
     });
 
+    const supplierPhone =
+      brandSuppliers.find((b) => b.brand === order.brand)?.whatsappNumber ||
+      whatsappNumber;
+    const phone = sanitizePhoneNumber(supplierPhone);
+    if (!phone) {
+      onNotify?.('या ब्रँडचा WhatsApp नंबर सेटिंग्जमध्ये सेव्ह करा.');
+      return;
+    }
+
     onNotify?.('WhatsApp उघडत आहे...');
-    const phone = sanitizePhoneNumber(whatsappNumber);
     const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(orderText)}`;
     const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (!popup) {
@@ -436,6 +456,7 @@ function HistorySlipPreviewOverlay({ order, whatsappNumber, onClose, onNotify })
         <OrderSlipPages
           pageRefs={pageRefs}
           items={items}
+          brandMr={order.brandMr || order.brand || 'सवाई मसाले'}
           outletName={order.outletName}
           orderDate={orderDate}
           note={order.note}
@@ -468,6 +489,7 @@ function HistorySlipPreviewOverlay({ order, whatsappNumber, onClose, onNotify })
             <div className="min-w-[560px]">
               <OrderSlipPages
                 items={items}
+                brandMr={order.brandMr || order.brand || 'सवाई मसाले'}
                 outletName={order.outletName}
                 orderDate={orderDate}
                 note={order.note}
@@ -511,6 +533,8 @@ export default function OrderHistoryView({
   isOpen,
   onClose,
   history,
+  activeBrand = 'Sawai',
+  brandSuppliers = [],
   pendingItems = [],
   onTogglePendingItem,
   onUpdatePendingNote,
@@ -540,7 +564,7 @@ export default function OrderHistoryView({
             <div>
               <h2 className="text-base font-bold">मागील ऑर्डर (Order History)</h2>
               <p className="text-xs text-[#F5EAD4]">
-                {history.length} सेव्ह ऑर्डर • स्लिप पहा किंवा पुन्हा ऑर्डर करा
+                {activeBrand} — {history.length} सेव्ह ऑर्डर • स्लिप पहा किंवा पुन्हा ऑर्डर करा
               </p>
             </div>
             <button
@@ -559,10 +583,10 @@ export default function OrderHistoryView({
               <div className="rounded-2xl border border-dashed border-[#D7CFC1] bg-white p-8 text-center">
                 <ShoppingBag className="mx-auto h-10 w-10 text-[#5D1916]/30" />
                 <p className="mt-2 text-sm font-bold text-[#222222]">
-                  अद्याप कोणतीही मागील ऑर्डर सेव्ह नाही
+                  या ब्रँडसाठी अद्याप कोणतीही ऑर्डर नाही
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
-                  WhatsApp वर ऑर्डर पाठवल्यानंतर ती येथे आपोआप सेव्ह होईल.
+                  No orders for {activeBrand} yet • WhatsApp वर ऑर्डर पाठवल्यानंतर ती येथे आपोआप सेव्ह होईल.
                 </p>
                 <button
                   type="button"
@@ -592,6 +616,7 @@ export default function OrderHistoryView({
 
       <HistorySlipPreviewOverlay
         order={previewOrder}
+        brandSuppliers={brandSuppliers}
         whatsappNumber={whatsappNumber}
         onClose={() => setPreviewOrder(null)}
         onNotify={onNotify}

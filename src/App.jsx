@@ -2,15 +2,18 @@ import { useState, useMemo, useEffect } from 'react';
 import { Plus, SearchX, CheckCircle2, ShoppingBag, AlertTriangle } from 'lucide-react';
 import {
   CATALOG_SEED_VERSION,
-  CATEGORIES,
+  DEFAULT_BRANDS,
+  DEFAULT_CATALOG_OVERRIDES,
   DEFAULT_SETTINGS,
   INITIAL_PRODUCTS,
-  mergeCatalogWithSeed,
+  mergeCatalogWithOverrides,
 } from './data/products';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
 import {
   formatDateTimeDDMMYYYYAmPm,
+  inferBrandForOrder,
+  inferBrandForPendingItem,
   makeCartKey,
   resolveOrderUnit,
   summarizeCart,
@@ -32,6 +35,134 @@ const HISTORY_STORAGE_KEY = 'sawai_order_history';
 const LEGACY_HISTORY_STORAGE_KEY = 'sawai_order_history_v1';
 const PENDING_ITEMS_STORAGE_KEY = 'sawai_pending_items';
 const INCLUDE_PENDING_STORAGE_KEY = 'sawai_include_pending';
+const INCLUDE_PENDING_BY_BRAND_STORAGE_KEY = 'sawai_include_pending_by_brand';
+const CATALOG_OVERRIDES_STORAGE_KEY = 'sawai_catalog_overrides';
+const CARTS_BY_BRAND_STORAGE_KEY = 'sawai_carts_by_brand';
+const BRAND_SUPPLIERS_STORAGE_KEY = 'sawai_brand_suppliers';
+
+function readInitialBrandSuppliers() {
+  try {
+    let sawaiSavedPhone = DEFAULT_SETTINGS.whatsappNumber;
+    const settingsRaw = window.localStorage.getItem('sawai_settings_v1');
+    if (settingsRaw !== null) {
+      const parsedSettings = JSON.parse(settingsRaw);
+      const digits = String(parsedSettings?.whatsappNumber || '').replace(/\D/g, '');
+      if (digits && digits !== '919765567528' && digits !== '9765567528') {
+        sawaiSavedPhone = digits;
+      }
+    }
+
+    const raw = window.localStorage.getItem(BRAND_SUPPLIERS_STORAGE_KEY);
+    if (raw !== null) {
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved) && saved.length > 0) {
+        const savedMap = new Map(saved.map((b) => [b.brand, b]));
+        const merged = DEFAULT_BRANDS.map((def) => {
+          const existing = savedMap.get(def.brand);
+          if (!existing) {
+            return def.brand === 'Sawai'
+              ? { ...def, whatsappNumber: sawaiSavedPhone }
+              : def;
+          }
+          return {
+            ...def,
+            ...existing,
+            whatsappNumber:
+              def.brand === 'Sawai' && !existing.whatsappNumber
+                ? sawaiSavedPhone
+                : existing.whatsappNumber || '',
+          };
+        });
+        for (const item of saved) {
+          if (item?.brand && !merged.some((m) => m.brand === item.brand)) {
+            merged.push(item);
+          }
+        }
+        return merged;
+      }
+    }
+
+    return DEFAULT_BRANDS.map((b) =>
+      b.brand === 'Sawai' ? { ...b, whatsappNumber: sawaiSavedPhone } : b
+    );
+  } catch {
+    return DEFAULT_BRANDS;
+  }
+}
+
+function readInitialCartsByBrand() {
+  try {
+    const raw = window.localStorage.getItem(CARTS_BY_BRAND_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+
+    // Migrate existing Sawai cart if present
+    const existingCart = readInitialWithMigration(
+      CART_STORAGE_KEY,
+      LEGACY_CART_STORAGE_KEY,
+      {}
+    );
+    if (existingCart && Object.keys(existingCart).length > 0) {
+      const migrated = { Sawai: existingCart };
+      window.localStorage.setItem(
+        CARTS_BY_BRAND_STORAGE_KEY,
+        JSON.stringify(migrated)
+      );
+      return migrated;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return {};
+}
+
+function readInitialCatalogOverrides() {
+  try {
+    const raw = window.localStorage.getItem(CATALOG_OVERRIDES_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      return {
+        addedPacks: parsed?.addedPacks || {},
+        customProducts: Array.isArray(parsed?.customProducts)
+          ? parsed.customProducts
+          : [],
+        removedProductIds: Array.isArray(parsed?.removedProductIds)
+          ? parsed.removedProductIds
+          : [],
+      };
+    }
+
+    // Migrate any legacy custom products from sawai_products_v1 if present
+    const legacyRaw = window.localStorage.getItem('sawai_products_v1');
+    if (legacyRaw !== null) {
+      const legacyList = JSON.parse(legacyRaw);
+      if (Array.isArray(legacyList)) {
+        const seedIds = new Set(INITIAL_PRODUCTS.map((p) => p.id));
+        const migratedCustom = legacyList
+          .filter((p) => p && p.id && !seedIds.has(p.id))
+          .map((p) => ({ ...p, isCustom: true }));
+        if (migratedCustom.length > 0) {
+          const migratedOverrides = {
+            ...DEFAULT_CATALOG_OVERRIDES,
+            customProducts: migratedCustom,
+          };
+          window.localStorage.setItem(
+            CATALOG_OVERRIDES_STORAGE_KEY,
+            JSON.stringify(migratedOverrides)
+          );
+          return migratedOverrides;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_CATALOG_OVERRIDES;
+}
 
 function readInitialWithMigration(primaryKey, legacyKey, fallback) {
   try {
@@ -80,19 +211,61 @@ function readOrderHistoryFromStorage() {
 }
 
 export default function App() {
-  const [products, setProducts] = useLocalStorage('sawai_products_v1', INITIAL_PRODUCTS);
-  const [cart, setCart] = useLocalStorage(CART_STORAGE_KEY, () =>
-    readInitialWithMigration(CART_STORAGE_KEY, LEGACY_CART_STORAGE_KEY, {})
+  const [activeBrand, setActiveBrand] = useState('Sawai');
+  const [brandSuppliers, setBrandSuppliers] = useLocalStorage(
+    BRAND_SUPPLIERS_STORAGE_KEY,
+    readInitialBrandSuppliers
   );
+  const [catalogOverrides, setCatalogOverrides] = useLocalStorage(
+    CATALOG_OVERRIDES_STORAGE_KEY,
+    readInitialCatalogOverrides
+  );
+  const products = useMemo(
+    () => mergeCatalogWithOverrides(INITIAL_PRODUCTS, catalogOverrides),
+    [catalogOverrides]
+  );
+  const [cartsByBrand, setCartsByBrand] = useLocalStorage(
+    CARTS_BY_BRAND_STORAGE_KEY,
+    readInitialCartsByBrand
+  );
+  const cart = useMemo(
+    () => cartsByBrand[activeBrand] || {},
+    [cartsByBrand, activeBrand]
+  );
+  const setCart = (updater) => {
+    setCartsByBrand((prev) => {
+      const currentBrandCart = prev[activeBrand] || {};
+      const nextBrandCart =
+        typeof updater === 'function' ? updater(currentBrandCart) : updater;
+      if (!nextBrandCart || Object.keys(nextBrandCart).length === 0) {
+        const copy = { ...prev };
+        delete copy[activeBrand];
+        return copy;
+      }
+      return {
+        ...prev,
+        [activeBrand]: nextBrandCart,
+      };
+    });
+  };
   const [orderHistory, setOrderHistory] = useLocalStorage(HISTORY_STORAGE_KEY, () =>
     readInitialWithMigration(HISTORY_STORAGE_KEY, LEGACY_HISTORY_STORAGE_KEY, [])
   );
   const [settings, setSettings] = useLocalStorage('sawai_settings_v1', DEFAULT_SETTINGS);
   const [pendingItems, setPendingItems] = useLocalStorage(PENDING_ITEMS_STORAGE_KEY, []);
-  const [includePendingInNextOrder, setIncludePendingInNextOrder] = useLocalStorage(
-    INCLUDE_PENDING_STORAGE_KEY,
-    false
+  const [includePendingByBrand, setIncludePendingByBrand] = useLocalStorage(
+    INCLUDE_PENDING_BY_BRAND_STORAGE_KEY,
+    () => {
+      try {
+        const legacy = window.localStorage.getItem(INCLUDE_PENDING_STORAGE_KEY);
+        if (legacy === 'true') return { Sawai: true };
+      } catch {
+        // Ignore storage errors
+      }
+      return {};
+    }
   );
+  const includePendingInNextOrder = Boolean(includePendingByBrand?.[activeBrand]);
 
   // Auto-migrate old default or empty WhatsApp number in localStorage
   useEffect(() => {
@@ -120,10 +293,6 @@ export default function App() {
   }, [setSettings]);
 
   useEffect(() => {
-    setProducts((prev) => {
-      const merged = mergeCatalogWithSeed(prev);
-      return merged.length !== prev.length ? merged : prev;
-    });
     try {
       window.localStorage.setItem(
         'sawai_catalog_seed_version',
@@ -132,7 +301,42 @@ export default function App() {
     } catch {
       // Ignore storage errors
     }
-  }, [setProducts]);
+  }, []);
+
+  // Ensure any legacy pending items in localStorage have an inferred brand field
+  useEffect(() => {
+    setPendingItems((prev) => {
+      if (!Array.isArray(prev) || prev.length === 0) return prev;
+      let changed = false;
+      const normalized = prev.map((item) => {
+        if (typeof item?.brand === 'string' && item.brand.trim()) return item;
+        changed = true;
+        return {
+          ...item,
+          brand: inferBrandForPendingItem(item, products, orderHistory),
+        };
+      });
+      return changed ? normalized : prev;
+    });
+  }, [products, orderHistory, setPendingItems]);
+
+  // Ensure any legacy saved orders in localStorage have an inferred brand field
+  useEffect(() => {
+    setOrderHistory((prev) => {
+      if (!Array.isArray(prev) || prev.length === 0) return prev;
+      let changed = false;
+      const normalized = prev.map((order) => {
+        const resolvedBrand = inferBrandForOrder(order, products);
+        if (order?.brand === resolvedBrand) return order;
+        changed = true;
+        return {
+          ...order,
+          brand: resolvedBrand,
+        };
+      });
+      return changed ? normalized : prev;
+    });
+  }, [products, setOrderHistory]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -175,7 +379,39 @@ export default function App() {
     }
   };
 
-  // Distinct products currently in cart (qty > 0) for "निवडलेले (X)" pill
+  const activeBrandInfo = useMemo(
+    () =>
+      brandSuppliers.find((b) => b.brand === activeBrand) ||
+      brandSuppliers[0] ||
+      DEFAULT_BRANDS[0],
+    [brandSuppliers, activeBrand]
+  );
+
+  const activeBrandWhatsApp =
+    activeBrandInfo.whatsappNumber ||
+    (activeBrand === 'Sawai' ? settings.whatsappNumber : '');
+
+  // Products belonging ONLY to the active brand
+  const brandProducts = useMemo(
+    () => products.filter((p) => (p.brand || 'Sawai') === activeBrand),
+    [products, activeBrand]
+  );
+
+  // Categories present ONLY under the selected brand
+  const availableCategories = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const product of brandProducts) {
+      const cat = (product.category || '').trim();
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        list.push(cat);
+      }
+    }
+    return list;
+  }, [brandProducts]);
+
+  // Distinct products currently in active brand cart (qty > 0) for "निवडलेले (X)" pill
   const selectedProductIds = useMemo(() => {
     const ids = new Set();
     for (const entry of Object.values(cart || {})) {
@@ -186,13 +422,29 @@ export default function App() {
     return ids;
   }, [cart]);
 
-  // Bilingual Search + Category Filtering (including "SELECTED" filter)
+  // Badge counts of pending cart items per brand for Header Brand Switcher
+  const cartCountsByBrand = useMemo(() => {
+    const counts = {};
+    for (const b of brandSuppliers) {
+      const bCart = cartsByBrand[b.brand] || {};
+      const distinctIds = new Set();
+      for (const entry of Object.values(bCart)) {
+        if (Number(entry?.qty || 0) > 0 && entry?.productId) {
+          distinctIds.add(entry.productId);
+        }
+      }
+      counts[b.brand] = distinctIds.size;
+    }
+    return counts;
+  }, [brandSuppliers, cartsByBrand]);
+
+  // Bilingual Search + Category Filtering scoped to activeBrand
   const filteredProducts = useMemo(() => {
     const trimmed = searchQuery.trim().toLowerCase();
     const tokens = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
     const targetCategory = selectedCategory.trim();
 
-    return products.filter((product) => {
+    return brandProducts.filter((product) => {
       if (targetCategory === 'SELECTED') {
         if (!selectedProductIds.has(product.id)) return false;
       } else if (
@@ -203,19 +455,73 @@ export default function App() {
       }
       if (tokens.length === 0) return true;
 
-      const searchable = `${product.nameMr || ''} ${product.keywordsEn || ''} ${
-        product.brand || ''
-      }`.toLowerCase();
+      const searchable = `${product.nameMr || ''} ${product.nameEn || ''} ${
+        product.keywordsEn || ''
+      } ${product.brand || ''} ${product.brandMr || ''}`.toLowerCase();
 
       return tokens.every((token) => searchable.includes(token));
     });
-  }, [products, selectedCategory, searchQuery, selectedProductIds]);
+  }, [brandProducts, selectedCategory, searchQuery, selectedProductIds]);
 
-  // Cart Summary
-  const cartSummary = useMemo(
-    () => summarizeCart(cart, products),
-    [cart, products]
+  // Pending/missing items strictly scoped to the active brand
+  const activePendingItems = useMemo(
+    () =>
+      (Array.isArray(pendingItems) ? pendingItems : []).filter(
+        (item) => inferBrandForPendingItem(item, products, orderHistory) === activeBrand
+      ),
+    [pendingItems, products, orderHistory, activeBrand]
   );
+
+  // Order history strictly scoped to the active brand
+  const activeBrandHistory = useMemo(
+    () =>
+      (Array.isArray(orderHistory) ? orderHistory : []).filter(
+        (order) => inferBrandForOrder(order, products) === activeBrand
+      ),
+    [orderHistory, products, activeBrand]
+  );
+
+  // Cart Summary for active brand only
+  const cartSummary = useMemo(
+    () => summarizeCart(cart, brandProducts),
+    [cart, brandProducts]
+  );
+
+  const handleSelectBrand = (brandKey) => {
+    setActiveBrand(brandKey);
+    setSelectedCategory('All');
+    setSearchQuery('');
+    setExpandedProductId(null);
+    setIsPendingBannerDismissed(false);
+    setShowClearPendingPrompt(false);
+  };
+
+  const handleAddNewBrand = (newBrandObj) => {
+    setBrandSuppliers((prev) => {
+      const exists = prev.some(
+        (b) => b.brand.toLowerCase() === newBrandObj.brand.toLowerCase()
+      );
+      if (exists) return prev;
+      return [...prev, newBrandObj];
+    });
+    setActiveBrand(newBrandObj.brand);
+    setSelectedCategory('All');
+    setSearchQuery('');
+    setExpandedProductId(null);
+    showToast(`"${newBrandObj.brandMr}" ब्रँड जोडला!`);
+  };
+
+  const handleSaveBrandNumber = (brandKey, cleanedNumber) => {
+    setBrandSuppliers((prev) =>
+      prev.map((b) =>
+        b.brand === brandKey ? { ...b, whatsappNumber: cleanedNumber } : b
+      )
+    );
+    if (brandKey === 'Sawai') {
+      setSettings((prev) => ({ ...prev, whatsappNumber: cleanedNumber }));
+    }
+    showToast(`${brandKey} WhatsApp नंबर सेव्ह झाला!`);
+  };
 
   const handleToggleExpand = (productId) => {
     setExpandedProductId((prev) => (prev === productId ? null : productId));
@@ -224,7 +530,12 @@ export default function App() {
   // Cart Mutations
   const handleSetQty = (product, size, nextQty, unit = 'kg') => {
     const key = makeCartKey(product.id, size);
-    const resolvedUnit = resolveOrderUnit(product.unitType, size, unit);
+    const resolvedUnit = resolveOrderUnit(
+      product.unitType,
+      size,
+      unit,
+      product.packConfigs?.[size]
+    );
     const rawQty = Math.max(0, Number(nextQty) || 0);
     const cleanQty =
       resolvedUnit === 'packets' ? Math.round(rawQty) : Number(rawQty.toFixed(2));
@@ -305,10 +616,12 @@ export default function App() {
   };
 
   const handleClearCart = () => {
-    try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({}));
-    } catch {
-      // Ignore storage errors
+    if (activeBrand === 'Sawai') {
+      try {
+        window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({}));
+      } catch {
+        // Ignore storage errors
+      }
     }
     setCart({});
     setIsReviewOpen(false);
@@ -326,6 +639,8 @@ export default function App() {
     const newOrder = {
       id: `ORD-${now.getTime()}`,
       date: formatDateTimeDDMMYYYYAmPm(now),
+      brand: activeBrand,
+      brandMr: activeBrandInfo.brandMr,
       outletName,
       items: cartSummary.items.map((item) => ({
         productId: item.productId,
@@ -353,26 +668,40 @@ export default function App() {
       (entry, idx, arr) => idx === arr.findIndex((o) => o.id === entry.id)
     );
 
+    const nextCartsByBrand = { ...cartsByBrand };
+    delete nextCartsByBrand[activeBrand];
+
     try {
       window.localStorage.setItem(
         HISTORY_STORAGE_KEY,
         JSON.stringify(updatedHistory)
       );
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({}));
+      window.localStorage.setItem(
+        CARTS_BY_BRAND_STORAGE_KEY,
+        JSON.stringify(nextCartsByBrand)
+      );
+      if (activeBrand === 'Sawai') {
+        window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({}));
+      }
     } catch {
       // Ignore storage errors
     }
 
     setOrderHistory(updatedHistory);
-    setCart({});
+    setCartsByBrand(nextCartsByBrand);
     setIsReviewOpen(false);
-    if (includePendingInNextOrder && pendingItems.length > 0) {
+    if (includePendingInNextOrder && activePendingItems.length > 0) {
       setShowClearPendingPrompt(true);
     }
     showToast(toastMessage || 'ऑर्डर सेव्ह झाली आणि WhatsApp उघडले!');
   };
 
   const handleTogglePendingItem = (itemPayload) => {
+    const resolvedBrand = inferBrandForPendingItem(
+      itemPayload,
+      products,
+      orderHistory
+    );
     setPendingItems((prev) => {
       const exists = prev.some((p) => p.id === itemPayload.id);
       if (exists) {
@@ -382,6 +711,7 @@ export default function App() {
       return [
         {
           ...itemPayload,
+          brand: resolvedBrand,
           note: '',
           createdAt: new Date().toISOString(),
         },
@@ -398,10 +728,22 @@ export default function App() {
 
   const handleResolvePendingItem = (pendingId) => {
     setPendingItems((prev) => {
+      const targetItem = prev.find((p) => p.id === pendingId);
+      const targetBrand = targetItem
+        ? inferBrandForPendingItem(targetItem, products, orderHistory)
+        : activeBrand;
       const next = prev.filter((p) => p.id !== pendingId);
-      if (next.length === 0) {
-        setIncludePendingInNextOrder(false);
-        setShowClearPendingPrompt(false);
+      const remainingForBrand = next.filter(
+        (p) => inferBrandForPendingItem(p, products, orderHistory) === targetBrand
+      );
+      if (remainingForBrand.length === 0) {
+        setIncludePendingByBrand((incPrev) => ({
+          ...incPrev,
+          [targetBrand]: false,
+        }));
+        if (targetBrand === activeBrand) {
+          setShowClearPendingPrompt(false);
+        }
       }
       return next;
     });
@@ -409,33 +751,45 @@ export default function App() {
   };
 
   const handleClearAllPending = () => {
-    setPendingItems([]);
-    setIncludePendingInNextOrder(false);
+    setPendingItems((prev) =>
+      prev.filter(
+        (item) => inferBrandForPendingItem(item, products, orderHistory) !== activeBrand
+      )
+    );
+    setIncludePendingByBrand((prev) => ({
+      ...prev,
+      [activeBrand]: false,
+    }));
     setShowClearPendingPrompt(false);
-    showToast('सर्व बाकी माल क्लिअर केला!');
+    showToast(`${activeBrand} चा सर्व बाकी माल क्लिअर केला!`);
   };
 
   const handleToggleIncludePending = () => {
-    setIncludePendingInNextOrder((prev) => {
-      const next = !prev;
+    setIncludePendingByBrand((prev) => {
+      const nextVal = !prev?.[activeBrand];
       showToast(
-        next
-          ? 'बाकी माल पुढच्या ऑर्डर स्लिपवर जोडला!'
-          : 'बाकी माल पुढच्या ऑर्डरमधून काढला.'
+        nextVal
+          ? `${activeBrand} चा बाकी माल पुढच्या ऑर्डर स्लिपवर जोडला!`
+          : `${activeBrand} चा बाकी माल पुढच्या ऑर्डरमधून काढला.`
       );
-      return next;
+      return { ...prev, [activeBrand]: nextVal };
     });
   };
 
   const handleOpenHistory = () => {
     const stored = readOrderHistoryFromStorage();
     if (stored.length > 0) {
-      setOrderHistory(stored);
+      const normalized = stored.map((order) => {
+        const resolvedBrand = inferBrandForOrder(order, products);
+        return order?.brand === resolvedBrand ? order : { ...order, brand: resolvedBrand };
+      });
+      setOrderHistory(normalized);
     }
     setIsHistoryOpen(true);
   };
 
   const handleRepeatOrder = (order) => {
+    const targetBrand = inferBrandForOrder(order, products);
     const restoredCart = {};
     for (const item of order.items || []) {
       const qty = Number(item.quantity ?? item.qty ?? 0);
@@ -449,21 +803,35 @@ export default function App() {
       restoredCart[key] = {
         productId: item.productId,
         nameMr: matchedProduct?.nameMr || item.nameMr,
-        brand: matchedProduct?.brand || item.brand || 'सवाई',
+        brand: matchedProduct?.brand || item.brand || targetBrand,
         unitType,
         size: item.size,
         qty,
-        unit: resolveOrderUnit(unitType, item.size, item.unit),
+        unit: resolveOrderUnit(
+          unitType,
+          item.size,
+          item.unit,
+          matchedProduct?.packConfigs?.[item.size]
+        ),
       };
     }
 
-    try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(restoredCart));
-    } catch {
-      // Ignore storage errors
-    }
+    setCartsByBrand((prev) => {
+      const next = { ...prev, [targetBrand]: restoredCart };
+      try {
+        window.localStorage.setItem(
+          CARTS_BY_BRAND_STORAGE_KEY,
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
 
-    setCart(restoredCart);
+    setActiveBrand(targetBrand);
+    setSelectedCategory('All');
+    setSearchQuery('');
     setIsHistoryOpen(false);
     showToast('मागील ऑर्डर कार्टमध्ये लोड झाली!');
   };
@@ -483,25 +851,150 @@ export default function App() {
     setOrderHistory(nextHistory);
   };
 
+  const handleAddPackToProduct = (productId, packConfig) => {
+    setCatalogOverrides((prev) => {
+      const customList = Array.isArray(prev?.customProducts) ? prev.customProducts : [];
+      const isCustomProduct = customList.some((p) => p.id === productId);
+
+      if (isCustomProduct) {
+        return {
+          ...prev,
+          customProducts: customList.map((p) => {
+            if (p.id !== productId) return p;
+            const existingSizes = Array.isArray(p.sizes) ? p.sizes : [];
+            const exists = existingSizes.some(
+              (s) => s.trim().toLowerCase() === packConfig.label.toLowerCase()
+            );
+            return {
+              ...p,
+              sizes: exists ? existingSizes : [...existingSizes, packConfig.label],
+              packConfigs: {
+                ...(p.packConfigs || {}),
+                [packConfig.label]: packConfig,
+              },
+            };
+          }),
+        };
+      }
+
+      const addedMap = prev?.addedPacks || {};
+      const existingPacks = Array.isArray(addedMap[productId]) ? addedMap[productId] : [];
+      const filtered = existingPacks.filter(
+        (pk) =>
+          (typeof pk === 'string' ? pk : pk.label).trim().toLowerCase() !==
+          packConfig.label.toLowerCase()
+      );
+      return {
+        ...prev,
+        addedPacks: {
+          ...addedMap,
+          [productId]: [...filtered, packConfig],
+        },
+      };
+    });
+    showToast(`${packConfig.label} पॅक जोडला!`);
+  };
+
+  const handleRemoveCustomPack = (productId, sizeLabel) => {
+    const norm = sizeLabel.trim().toLowerCase();
+    setCatalogOverrides((prev) => {
+      const customList = Array.isArray(prev?.customProducts) ? prev.customProducts : [];
+      const isCustomProduct = customList.some((p) => p.id === productId);
+
+      if (isCustomProduct) {
+        return {
+          ...prev,
+          customProducts: customList.map((p) => {
+            if (p.id !== productId) return p;
+            const nextSizes = (p.sizes || []).filter(
+              (s) => s.trim().toLowerCase() !== norm
+            );
+            const nextConfigs = { ...(p.packConfigs || {}) };
+            delete nextConfigs[sizeLabel];
+            return {
+              ...p,
+              sizes: nextSizes.length > 0 ? nextSizes : ['Standard'],
+              packConfigs: nextConfigs,
+            };
+          }),
+        };
+      }
+
+      const addedMap = { ...(prev?.addedPacks || {}) };
+      const existingPacks = Array.isArray(addedMap[productId]) ? addedMap[productId] : [];
+      const nextPacks = existingPacks.filter(
+        (pk) => (typeof pk === 'string' ? pk : pk.label).trim().toLowerCase() !== norm
+      );
+      if (nextPacks.length === 0) {
+        delete addedMap[productId];
+      } else {
+        addedMap[productId] = nextPacks;
+      }
+      return {
+        ...prev,
+        addedPacks: addedMap,
+      };
+    });
+    handleRemoveCartItem(makeCartKey(productId, sizeLabel));
+    showToast(`${sizeLabel} कस्टम पॅक काढला.`);
+  };
+
   const handleAddProduct = (newProduct) => {
-    setProducts((prev) => [newProduct, ...prev]);
+    const targetBrand = newProduct.brand || activeBrand || 'Sawai';
+    setCatalogOverrides((prev) => ({
+      ...prev,
+      customProducts: [
+        { ...newProduct, brand: targetBrand, isCustom: true },
+        ...(Array.isArray(prev?.customProducts) ? prev.customProducts : []),
+      ],
+    }));
+    setActiveBrand(targetBrand);
     setSelectedCategory(newProduct.category);
     showToast(`"${newProduct.nameMr}" कॅटलॉगमध्ये जोडले!`);
   };
 
   const handleDeleteProduct = (productId) => {
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
+    setCatalogOverrides((prev) => {
+      const customList = Array.isArray(prev?.customProducts) ? prev.customProducts : [];
+      const isCustom = customList.some((p) => p.id === productId);
+      if (isCustom) {
+        return {
+          ...prev,
+          customProducts: customList.filter((p) => p.id !== productId),
+        };
+      }
+      const removed = Array.isArray(prev?.removedProductIds)
+        ? prev.removedProductIds
+        : [];
+      return {
+        ...prev,
+        removedProductIds: removed.includes(productId)
+          ? removed
+          : [...removed, productId],
+      };
+    });
     showToast('उत्पादन कॅटलॉग मधून काढले.');
   };
 
   const handleImportProducts = (importedList) => {
-    setProducts((prev) => [...prev, ...importedList]);
+    setCatalogOverrides((prev) => ({
+      ...prev,
+      customProducts: [
+        ...(Array.isArray(prev?.customProducts) ? prev.customProducts : []),
+        ...importedList.map((p) => ({ ...p, isCustom: true })),
+      ],
+    }));
     showToast(`${importedList.length} नवीन उत्पादने जोडली!`);
   };
 
   const handleResetCatalog = () => {
-    setProducts(INITIAL_PRODUCTS);
-    showToast('मूळ कॅटलॉग रिसेट केला.');
+    setCatalogOverrides(DEFAULT_CATALOG_OVERRIDES);
+    try {
+      window.localStorage.setItem('sawai_products_v1', JSON.stringify(INITIAL_PRODUCTS));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast('मूळ उत्पादन यादी रिसेट केली!');
   };
 
   const handleSaveSettings = (nextSettings) => {
@@ -518,6 +1011,12 @@ export default function App() {
       }}
     >
       <Header
+        activeBrand={activeBrand}
+        brands={brandSuppliers}
+        cartCountsByBrand={cartCountsByBrand}
+        onSelectBrand={handleSelectBrand}
+        onAddNewBrand={handleAddNewBrand}
+        availableCategories={availableCategories}
         isHistoryOpen={isHistoryOpen}
         isHelpOpen={isHelpOpen}
         onOpenHistory={handleOpenHistory}
@@ -527,7 +1026,7 @@ export default function App() {
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
         selectedProductCount={selectedProductIds.size}
-        historyCount={orderHistory.length}
+        historyCount={activeBrandHistory.length + activePendingItems.length}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onVoiceFeedback={showToast}
         canInstall={Boolean(deferredPrompt)}
@@ -548,9 +1047,9 @@ export default function App() {
           cartSummary.itemCount > 0 ? 'pb-28' : 'pb-10'
         }`}
       >
-        {/* Pending Items Reminder Banner */}
+        {/* Pending Items Reminder Banner (Active Brand Only) */}
         <PendingItemsBanner
-          pendingItems={pendingItems}
+          pendingItems={activePendingItems}
           includePendingInNextOrder={includePendingInNextOrder}
           isDismissed={isPendingBannerDismissed}
           onToggleIncludePending={handleToggleIncludePending}
@@ -570,14 +1069,14 @@ export default function App() {
                 ? ` • ${selectedCategory}`
                 : ''}
             </span>
-            {pendingItems.length > 0 && isPendingBannerDismissed && (
+            {activePendingItems.length > 0 && isPendingBannerDismissed && (
               <button
                 type="button"
                 onClick={() => setIsPendingBannerDismissed(false)}
                 className="inline-flex items-center gap-1 rounded-full border border-[#D9A036] bg-[#FAF6EE] px-2 py-0.5 text-[11px] font-bold text-[#521412]"
               >
                 <AlertTriangle className="h-3 w-3 text-[#D9A036]" />
-                <span>{pendingItems.length} बाकी माल</span>
+                <span>{activePendingItems.length} बाकी माल</span>
               </button>
             )}
           </div>
@@ -667,6 +1166,8 @@ export default function App() {
                 onToggleExpand={() => handleToggleExpand(product.id)}
                 onSetQty={handleSetQty}
                 onSetUnit={handleSetUnit}
+                onAddPackToProduct={handleAddPackToProduct}
+                onRemoveCustomPack={handleRemoveCustomPack}
               />
             ))}
           </div>
@@ -682,11 +1183,13 @@ export default function App() {
         isOpen={isReviewOpen}
         onClose={() => setIsReviewOpen(false)}
         summary={cartSummary}
+        activeBrandInfo={activeBrandInfo}
         defaultOutletName={settings.outletName}
-        whatsappNumber={settings.whatsappNumber}
-        pendingItems={pendingItems}
+        whatsappNumber={activeBrandWhatsApp}
+        pendingItems={activePendingItems}
         includePendingInNextOrder={includePendingInNextOrder}
         onToggleIncludePending={handleToggleIncludePending}
+        onSaveBrandNumber={handleSaveBrandNumber}
         onAdjustItem={handleAdjustItemById}
         onRemoveItem={handleRemoveCartItem}
         onClearCart={handleClearCart}
@@ -697,8 +1200,10 @@ export default function App() {
       <OrderHistoryView
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        history={orderHistory}
-        pendingItems={pendingItems}
+        history={activeBrandHistory}
+        activeBrand={activeBrand}
+        brandSuppliers={brandSuppliers}
+        pendingItems={activePendingItems}
         onTogglePendingItem={handleTogglePendingItem}
         onUpdatePendingNote={handleUpdatePendingNote}
         whatsappNumber={settings.whatsappNumber}
@@ -711,6 +1216,8 @@ export default function App() {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         products={products}
+        activeBrand={activeBrand}
+        brands={brandSuppliers}
         initialCategory={selectedCategory === 'SELECTED' ? 'All' : selectedCategory}
         onAddProduct={handleAddProduct}
         onDeleteProduct={handleDeleteProduct}
@@ -723,6 +1230,15 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
         onSave={handleSaveSettings}
+        activeBrand={activeBrand}
+        brandSuppliers={brandSuppliers}
+        onSaveBrandSuppliers={setBrandSuppliers}
+        products={products}
+        catalogOverrides={catalogOverrides}
+        onAddCustomProduct={handleAddProduct}
+        onRemoveCustomProduct={handleDeleteProduct}
+        onRemoveCustomPack={handleRemoveCustomPack}
+        onResetCatalogOverrides={handleResetCatalog}
       />
 
       <HelpModal
@@ -739,8 +1255,8 @@ export default function App() {
         onDismiss={dismissUpdate}
       />
 
-      {/* Post-Send Prompt to Clear Included Pending Items */}
-      {showClearPendingPrompt && pendingItems.length > 0 && (
+      {/* Post-Send Prompt to Clear Included Pending Items (Active Brand Only) */}
+      {showClearPendingPrompt && activePendingItems.length > 0 && (
         <div
           className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-4 backdrop-blur-xs sm:items-center"
           onClick={() => setShowClearPendingPrompt(false)}
@@ -756,7 +1272,7 @@ export default function App() {
                   मागील बाकी माल क्लिअर करायचा का?
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#3D3126]">
-                  तुम्ही {pendingItems.length} बाकी आयटम्स नवीन ऑर्डर स्लिपवर जोडले होते. ते पुन्हा येऊ नयेत म्हणून आता यादीतून क्लिअर करायचे का?
+                  तुम्ही {activeBrand} चे {activePendingItems.length} बाकी आयटम्स नवीन ऑर्डर स्लिपवर जोडले होते. ते पुन्हा येऊ नयेत म्हणून आता यादीतून क्लिअर करायचे का?
                 </p>
               </div>
             </div>
@@ -765,7 +1281,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setIncludePendingInNextOrder(false);
+                  setIncludePendingByBrand((prev) => ({
+                    ...prev,
+                    [activeBrand]: false,
+                  }));
                   setShowClearPendingPrompt(false);
                 }}
                 className="flex-1 rounded-lg border border-[#DCD3C1] bg-white px-3 py-2.5 text-xs font-bold text-[#3D3126] transition hover:bg-[#F3EDE2]"
