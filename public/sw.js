@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sawai-order-book-v25';
+const CACHE_NAME = 'sawai-order-book-v26';
 const APP_SHELL = [
   '/',
   '/index.html',

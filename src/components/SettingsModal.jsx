@@ -218,7 +218,7 @@ export default function SettingsModal({
                 type="text"
                 value={outletName}
                 onChange={(e) => setOutletName(e.target.value)}
-                placeholder="ओम साई किराणा • सवाई आउटलेट"
+                placeholder="Sawai Masale, Tulshibaug"
                 className="w-full rounded-xl border border-[#D7CFC1] bg-[#FAF6EE] px-3 py-2 text-sm font-semibold text-[#222222] focus:border-[#5D1916] focus:bg-white focus:outline-none"
               />
             </div>

@@ -272,7 +272,7 @@ export function buildWhatsAppOrderMessage({
   const lines = [
     `*${brandMr || 'सवाई मसाले'} - नवीन ऑर्डर*`,
     `📅 तारीख: ${cleanDate} | ${dayName}`,
-    `🏪 दुकान: ${outletName?.trim() || 'ओम साई किराणा • सवाई आउटलेट'}`,
+    `🏪 दुकान: ${outletName?.trim() || 'Sawai Masale, Tulshibaug'}`,
     divider,
   ];
 
@@ -433,4 +433,21 @@ export function inferBrandForOrder(order, products = []) {
   }
 
   return 'Sawai';
+}
+
+const LEGACY_OUTLET_NAMES = new Set([
+  'ओम साई किराणा • सवाई आउटलेट',
+  'ओम साई किराणा',
+  'सवाई मसाले आउटलेट',
+]);
+
+/**
+ * Replaces legacy placeholder outlet names (or blank values) with the current default shop name.
+ */
+export function normalizeOutletName(name, fallback = 'Sawai Masale, Tulshibaug') {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed || LEGACY_OUTLET_NAMES.has(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
 }

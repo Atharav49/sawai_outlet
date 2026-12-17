@@ -15,6 +15,7 @@ import {
   inferBrandForOrder,
   inferBrandForPendingItem,
   makeCartKey,
+  normalizeOutletName,
   resolveOrderUnit,
   summarizeCart,
 } from './utils/orderUtils';
@@ -267,19 +268,28 @@ export default function App() {
   );
   const includePendingInNextOrder = Boolean(includePendingByBrand?.[activeBrand]);
 
-  // Auto-migrate old default or empty WhatsApp number in localStorage
+  // Auto-migrate old default WhatsApp number and legacy shop name in localStorage
   useEffect(() => {
     setSettings((prev) => {
       const currentDigits = String(prev?.whatsappNumber || '').replace(/\D/g, '');
-      if (
+      const needsPhoneMigration =
         !currentDigits ||
         currentDigits === '919765567528' ||
-        currentDigits === '9765567528'
-      ) {
+        currentDigits === '9765567528';
+      const normalizedOutlet = normalizeOutletName(
+        prev?.outletName,
+        DEFAULT_SETTINGS.outletName
+      );
+      const needsOutletMigration = prev?.outletName !== normalizedOutlet;
+
+      if (needsPhoneMigration || needsOutletMigration) {
         const next = {
           ...DEFAULT_SETTINGS,
           ...prev,
-          whatsappNumber: DEFAULT_SETTINGS.whatsappNumber,
+          outletName: normalizedOutlet,
+          whatsappNumber: needsPhoneMigration
+            ? DEFAULT_SETTINGS.whatsappNumber
+            : prev.whatsappNumber,
         };
         try {
           window.localStorage.setItem('sawai_settings_v1', JSON.stringify(next));
@@ -320,18 +330,25 @@ export default function App() {
     });
   }, [products, orderHistory, setPendingItems]);
 
-  // Ensure any legacy saved orders in localStorage have an inferred brand field
+  // Ensure any legacy saved orders in localStorage have an inferred brand and updated outletName
   useEffect(() => {
     setOrderHistory((prev) => {
       if (!Array.isArray(prev) || prev.length === 0) return prev;
       let changed = false;
       const normalized = prev.map((order) => {
         const resolvedBrand = inferBrandForOrder(order, products);
-        if (order?.brand === resolvedBrand) return order;
+        const resolvedOutlet = normalizeOutletName(
+          order?.outletName,
+          DEFAULT_SETTINGS.outletName
+        );
+        if (order?.brand === resolvedBrand && order?.outletName === resolvedOutlet) {
+          return order;
+        }
         changed = true;
         return {
           ...order,
           brand: resolvedBrand,
+          outletName: resolvedOutlet,
         };
       });
       return changed ? normalized : prev;
@@ -781,7 +798,13 @@ export default function App() {
     if (stored.length > 0) {
       const normalized = stored.map((order) => {
         const resolvedBrand = inferBrandForOrder(order, products);
-        return order?.brand === resolvedBrand ? order : { ...order, brand: resolvedBrand };
+        const resolvedOutlet = normalizeOutletName(
+          order?.outletName,
+          DEFAULT_SETTINGS.outletName
+        );
+        return order?.brand === resolvedBrand && order?.outletName === resolvedOutlet
+          ? order
+          : { ...order, brand: resolvedBrand, outletName: resolvedOutlet };
       });
       setOrderHistory(normalized);
     }

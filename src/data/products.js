@@ -36,7 +36,7 @@ export const CATEGORIES = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  outletName: 'ओम साई किराणा • सवाई आउटलेट',
+  outletName: 'Sawai Masale, Tulshibaug',
   whatsappNumber: '918329094957',
 };
 

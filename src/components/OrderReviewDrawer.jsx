@@ -59,7 +59,7 @@ export default function OrderReviewDrawer({
 
   useEffect(() => {
     if (isOpen) {
-      setOutletName(defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट');
+      setOutletName(defaultOutletName || 'Sawai Masale, Tulshibaug');
       setOrderDate(formatDateDDMMYYYY());
       setCurrentSlipIndex(0);
       setIsSharing(false);
@@ -74,7 +74,7 @@ export default function OrderReviewDrawer({
   }, [isOpen, defaultOutletName]);
 
   const cleanOutlet =
-    outletName.trim() || defaultOutletName || 'ओम साई किराणा • सवाई आउटलेट';
+    outletName.trim() || defaultOutletName || 'Sawai Masale, Tulshibaug';
   const cleanDate = orderDate.trim() || formatDateDDMMYYYY();
   const cleanNote = note.trim();
   const brandMr = activeBrandInfo?.brandMr || 'सवाई मसाले';
@@ -337,7 +337,7 @@ export default function OrderReviewDrawer({
                 type="text"
                 value={outletName}
                 onChange={(e) => setOutletName(e.target.value)}
-                placeholder="ओम साई किराणा • सवाई आउटलेट"
+                placeholder="Sawai Masale, Tulshibaug"
                 className="w-full rounded-xl border border-[#D7CFC1] bg-[#F8F6F2] px-3 py-2 text-sm font-semibold text-[#222222] focus:border-[#5D1916] focus:bg-white focus:outline-none"
               />
             </div>
