@@ -1,6 +1,6 @@
 import { buildPackConfig } from '../utils/orderUtils.js';
 
-export const CATALOG_SEED_VERSION = 4;
+export const CATALOG_SEED_VERSION = 6;
 
 export const DEFAULT_BRANDS = [
   { brand: 'Sawai', brandMr: 'सवाई मसाले', shortMr: 'सवाई', whatsappNumber: '918329094957' },
@@ -14,10 +14,13 @@ export const DEFAULT_BRANDS = [
 
 export const CATEGORIES = [
   'All',
-  'सवाई प्रीमियम',
-  'सवाई स्पेशल मसाले',
-  'चटणी व वाटण',
-  'लोणचे व पापड',
+  'बेसिक मसाले',
+  'लोणचे',
+  'स्पेशल मसाले',
+  'गिफ्ट बॉक्स',
+  'ठेचा व वाटण',
+  'प्रीमियम',
+  'चटणी',
   'पीठ (Flours)',
   'लोणचे (Pickles)',
   'पेस्ट व चटणी',
@@ -30,9 +33,6 @@ export const CATEGORIES = [
   'मसाले (Masalas)',
   'मिक्स (Mixes)',
   'सरबत (Syrups)',
-  'सोहम',
-  'इतर ब्रँड्स',
-  'Gift Boxes',
 ];
 
 export const DEFAULT_SETTINGS = {
@@ -47,66 +47,106 @@ export const DEFAULT_CATALOG_OVERRIDES = {
 };
 
 export const INITIAL_PRODUCTS = [
-  // ── Sawai (56 items) ───────────────────────────────────────────────────────
-  { id: 'sw-1', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम चटपट मसाला', keywordsEn: 'sawai premium chatpat masala', sizes: ['500gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'sw-2', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम कांदा लसूण मसाला', keywordsEn: 'sawai premium kanda lasun masala onion garlic', sizes: ['500gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'sw-3', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम मिरची पावडर', keywordsEn: 'sawai premium mirchi powder chilli red', sizes: ['500gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'sw-4', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम हळद पावडर', keywordsEn: 'sawai premium halad powder turmeric', sizes: ['500gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'sw-5', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम गोडा मसाला', keywordsEn: 'sawai premium goda masala', sizes: ['500gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'sw-6', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम धने पावडर', keywordsEn: 'sawai premium dhane powder coriander', sizes: ['200gm'], unitType: 'gram_packs' },
-  { id: 'sw-7', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई प्रीमियम काळा मसाला', keywordsEn: 'sawai premium kala masala black', sizes: ['200gm'], unitType: 'gram_packs' },
-  { id: 'sw-8', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'सवाई संडे स्पेशल गरम मसाला', keywordsEn: 'sawai sunday special garam masala', sizes: ['500gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'sw-9', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'जीरे पावडर', keywordsEn: 'jire jeera powder cumin', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'sw-10', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'जीरे', keywordsEn: 'jire jeera whole cumin', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'sw-11', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई प्रीमियम', nameMr: 'मोहरी', keywordsEn: 'mohari rai mustard seeds', sizes: ['100gm'], unitType: 'gram_packs' },
+  // ── Sawai (60 items in exact catalog order) ────────────────────────────────
+  // 1. All Premium Masale
+  { id: 'sw-1', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम चटपट मसाला', nameEn: 'Sawai Premium Chatpat Masala', keywordsEn: 'sawai premium chatpat masala', sizes: ['50gm', '200gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-2', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम गोडा मसाला', nameEn: 'Sawai Premium Goda Masala', keywordsEn: 'sawai premium goda masala', sizes: ['50gm', '200gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-3', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम काळा मसाला', nameEn: 'Sawai Premium Kala Masala', keywordsEn: 'sawai premium kala masala black', sizes: ['50gm', '200gm'], unitType: 'gram_packs' },
+  { id: 'sw-4', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम कांदा लसूण मसाला', nameEn: 'Sawai Premium Kanda Lasun Masala', keywordsEn: 'sawai premium kanda lasun masala onion garlic', sizes: ['50gm', '200gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-5', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम मिरची पावडर', nameEn: 'Sawai Premium Chilli Powder', keywordsEn: 'sawai premium chilli mirchi red powder', sizes: ['50gm', '200gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-6', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम धने पावडर', nameEn: 'Sawai Premium Dhana Powder', keywordsEn: 'sawai premium dhana dhane coriander powder', sizes: ['50gm', '200gm'], unitType: 'gram_packs' },
+  { id: 'sw-7', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई प्रीमियम हळद पावडर', nameEn: 'Sawai Premium Halad Powder', keywordsEn: 'sawai premium halad turmeric powder', sizes: ['50gm', '200gm', '500gm'], unitType: 'gram_packs' },
 
-  { id: 'sm-1', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी मिसळ मसाला', keywordsEn: 'sawai kolhapuri misal masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-2', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई पुणेरी मिसळ मसाला', keywordsEn: 'sawai puneri misal masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-3', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई नाशिक मिसळ मसाला', keywordsEn: 'sawai nashik misal masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-4', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी अख्खा मसूर मसाला', keywordsEn: 'sawai kolhapuri akkha masoor masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-5', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई व्हेज बिर्याणी मसाला', keywordsEn: 'sawai veg biryani masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-6', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई मुंबई पावभाजी मसाला', keywordsEn: 'sawai mumbai pavbhaji pav bhaji masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-7', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई खान्देशी शेवभाजी मसाला', keywordsEn: 'sawai khandeshi shevbhaji shev bhaji masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-8', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी भरली वांगी मसाला', keywordsEn: 'sawai kolhapuri bharli vangi brinjal masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-9', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई मालवणी फिश रस्सा मसाला', keywordsEn: 'sawai malvani fish rassa curry masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-10', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई मालवणी फिश फ्राय मसाला', keywordsEn: 'sawai malvani fish fry masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-11', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई मालवणी चिकन रस्सा मसाला', keywordsEn: 'sawai malvani chicken rassa masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-12', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई मुंबई कोळंबी रस्सा मसाला', keywordsEn: 'sawai mumbai kolambi prawns rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-13', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई धनगरी मटण कालवण मसाला', keywordsEn: 'sawai dhangari mutton kalvan masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-14', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई आगरी मटण रस्सा मसाला', keywordsEn: 'sawai agri mutton rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-15', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई सावजी मटण रस्सा मसाला', keywordsEn: 'sawai saoji mutton rassa masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-16', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई सावजी चिकन रस्सा मसाला', keywordsEn: 'sawai saoji chicken rassa masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-17', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई वर्हाडी मटण रस्सा', keywordsEn: 'sawai varhadi mutton rassa masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-18', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई वर्हाडी चिकन रस्सा मसाला', keywordsEn: 'sawai varhadi chicken rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-19', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई खान्देशी मटण रस्सा मसाला', keywordsEn: 'sawai khandeshi mutton rassa masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-20', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई खान्देशी चिकन रस्सा मसाला', keywordsEn: 'sawai khandeshi chicken rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-21', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी मटण रस्सा मसाला', keywordsEn: 'sawai kolhapuri mutton rassa masala', sizes: ['500gm', '200gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-22', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी चिकन रस्सा मसाला', keywordsEn: 'sawai kolhapuri chicken rassa masala', sizes: ['500gm', '200gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-23', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी मटण सुक्का मसाला', keywordsEn: 'sawai kolhapuri mutton sukka masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-24', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी चिकन सुक्का मसाला', keywordsEn: 'sawai kolhapuri chicken sukka masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-25', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी मटण बिर्याणी मसाला', keywordsEn: 'sawai kolhapuri mutton biryani masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-26', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी चिकन बिर्याणी मसाला', keywordsEn: 'sawai kolhapuri chicken biryani masala', sizes: ['500gm', '25gm'], unitType: 'gram_packs' },
-  { id: 'sm-27', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी अंडा रस्सा मसाला', keywordsEn: 'sawai kolhapuri anda egg rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-28', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी पांढरा रस्सा मसाला', keywordsEn: 'sawai kolhapuri pandhra white rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
-  { id: 'sm-29', brand: 'Sawai', brandMr: 'सवाई', category: 'सवाई स्पेशल मसाले', nameMr: 'सवाई कोल्हापूरी तांबडा रस्सा मसाला', keywordsEn: 'sawai kolhapuri tambada tambda red rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  // 2. Sunday
+  { id: 'sw-8', brand: 'Sawai', brandMr: 'सवाई', category: 'प्रीमियम', nameMr: 'सवाई संडे गरम मसाला', nameEn: 'Sawai Sunday Garam Masala', keywordsEn: 'sawai sunday garam masala', sizes: ['100gm', '200gm', '500gm'], unitType: 'gram_packs' },
 
-  { id: 'cw-1', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई महाराष्ट्रीयन लाल वाटण', keywordsEn: 'sawai maharashtrian lal vatan red paste', sizes: ['50gm'], unitType: 'gram_packs' },
-  { id: 'cw-2', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई महाराष्ट्रीयन काळं वाटण', keywordsEn: 'sawai maharashtrian kala vatan black paste', sizes: ['50gm'], unitType: 'gram_packs' },
-  { id: 'cw-3', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई लसूण चटणी', keywordsEn: 'sawai lasun garlic chutney', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'cw-4', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई शेंगदाणा चटणी', keywordsEn: 'sawai shengdana peanut groundnut chutney', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'cw-5', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई कढीपत्ता चटणी', keywordsEn: 'sawai kadhipatta curry leaves chutney', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'cw-6', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई कारळं चटणी', keywordsEn: 'sawai karala niger seed chutney', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'cw-7', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई जवस चटणी', keywordsEn: 'sawai javas flaxseed chutney', sizes: ['100gm'], unitType: 'gram_packs' },
-  { id: 'cw-8', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी व वाटण', nameMr: 'सवाई कोल्हापूरी ठेचा', keywordsEn: 'sawai kolhapuri thecha', sizes: ['100gm'], unitType: 'gram_packs' },
+  // 3. Kolhapuri
+  { id: 'sw-9', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी अख्खा मसूर मसाला', nameEn: 'Sawai Kolhapuri Akkha Masoor Masala', keywordsEn: 'sawai kolhapuri akkha masoor masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-10', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी अंडा रस्सा मसाला', nameEn: 'Sawai Kolhapuri Andda Rassa Masala', keywordsEn: 'sawai kolhapuri andda anda egg rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-11', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी भरली वांगी मसाला', nameEn: 'Sawai Kolhapuri Bharli Wangi Masala', keywordsEn: 'sawai kolhapuri bharli wangi vangi brinjal masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-12', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी चिकन बिर्याणी मसाला', nameEn: 'Sawai Kolhapuri Chicken Biryani Masala', keywordsEn: 'sawai kolhapuri chicken biryani masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-13', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी चिकन रस्सा मसाला', nameEn: 'Sawai Kolhapuri Chicken Rassa Masala', keywordsEn: 'sawai kolhapuri chicken rassa masala', sizes: ['25gm', '200gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-14', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी चिकन सुक्का मसाला', nameEn: 'Sawai Kolhapuri Chicken Sukka Masala', keywordsEn: 'sawai kolhapuri chicken sukka masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-15', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी मिसळ रस्सा मसाला', nameEn: 'Sawai Kolhapuri Misal Rassa Masala', keywordsEn: 'sawai kolhapuri misal rassa masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-16', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी मटण बिर्याणी मसाला', nameEn: 'Sawai Kolhapuri Mutton Biryani Masala', keywordsEn: 'sawai kolhapuri mutton biryani masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-17', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी मटण रस्सा मसाला', nameEn: 'Sawai Kolhapuri Mutton Rassa Masala', keywordsEn: 'sawai kolhapuri mutton rassa masala', sizes: ['25gm', '200gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-18', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी मटण सुक्का मसाला', nameEn: 'Sawai Kolhapuri Mutton Sukka Masala', keywordsEn: 'sawai kolhapuri mutton sukka masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-19', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी पांढरा रस्सा मसाला', nameEn: 'Sawai Kolhapuri Pandhara Rassa Masala', keywordsEn: 'sawai kolhapuri pandhara pandhra white rassa masala', sizes: ['30gm'], unitType: 'gram_packs' },
+  { id: 'sw-20', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई कोल्हापुरी तांबडा रस्सा मसाला', nameEn: 'Sawai Kolhapuri Tambada Rassa Masala', keywordsEn: 'sawai kolhapuri tambada tambda red rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
 
-  { id: 'lp-1', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई आंबा लोणचे', keywordsEn: 'sawai amba aamba mango lonche pickle', sizes: ['1Kg', '500gm', '350gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'lp-2', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई गोड आंबा लोणचे', keywordsEn: 'sawai god amba sweet mango lonche pickle', sizes: ['500gm', '350gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'lp-3', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई लिंबू लोणचे', keywordsEn: 'sawai limbu lemon lime lonche pickle', sizes: ['500gm', '350gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'lp-4', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई गोड लिंबू लोणचे', keywordsEn: 'sawai god limbu sweet lemon lonche pickle', sizes: ['500gm', '350gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'lp-5', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई मिरची लिंबू लोणचे', keywordsEn: 'sawai mirchi limbu chilli lemon lonche pickle', sizes: ['500gm', '350gm', '200gm'], unitType: 'gram_packs' },
-  { id: 'lp-6', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई हिरवी मिरची लोणचे', keywordsEn: 'sawai hirvi mirchi green chilli lonche pickle', sizes: ['200gm'], unitType: 'gram_packs' },
-  { id: 'lp-7', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई लसूण मिरची उडीद पापड', keywordsEn: 'sawai lasun mirchi udid papad garlic chilli', sizes: ['Standard'], unitType: 'flexible' },
-  { id: 'lp-8', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे व पापड', nameMr: 'सवाई काळीमीरी उडीद पापड', keywordsEn: 'sawai kalimiri kali miri black pepper udid papad', sizes: ['Standard'], unitType: 'flexible' },
+  // 4. Saoji
+  { id: 'sw-21', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई सावजी चिकन रस्सा मसाला', nameEn: 'Sawai Saoji Chicken Rassa Masala', keywordsEn: 'sawai saoji chicken rassa masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-22', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई सावजी मटण रस्सा मसाला', nameEn: 'Sawai Saoji Mutton Rassa Masala', keywordsEn: 'sawai saoji mutton rassa masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+
+  // 5. Varhadi
+  { id: 'sw-23', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई वऱ्हाडी चिकन रस्सा मसाला', nameEn: 'Sawai Varhadi Chicken Rassa Masala', keywordsEn: 'sawai varhadi chicken rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-24', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई वऱ्हाडी मटण रस्सा मसाला', nameEn: 'Sawai Varhadi Mutton Rassa Masala', keywordsEn: 'sawai varhadi mutton rassa masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+
+  // 6. Khandeshi
+  { id: 'sw-25', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई खानदेशी चिकन रस्सा मसाला', nameEn: 'Sawai Khandeshi Chicken Rassa Masala', keywordsEn: 'sawai khandeshi chicken rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-26', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई खानदेशी मटण रस्सा मसाला', nameEn: 'Sawai Khandeshi Mutton Rassa Masala', keywordsEn: 'sawai khandeshi mutton rassa masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-27', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई खानदेशी शेव भाजी मसाला', nameEn: 'Sawai Khandeshi Shev Bhaji Masala', keywordsEn: 'sawai khandeshi shev bhaji shevbhaji masala', sizes: ['25gm'], unitType: 'gram_packs' },
+
+  // 7. Malvani
+  { id: 'sw-28', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई मालवणी चिकन रस्सा मसाला', nameEn: 'Sawai Malvani Chicken Rassa Masala', keywordsEn: 'sawai malvani chicken rassa masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-29', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई मालवणी फिश फ्राय मसाला', nameEn: 'Sawai Malvani Fish Fry Masala', keywordsEn: 'sawai malvani fish fry masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-30', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई मालवणी फिश रस्सा मसाला', nameEn: 'Sawai Malvani Fish Rassa Masala', keywordsEn: 'sawai malvani fish rassa curry masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+
+  // 8. Mumbai
+  { id: 'sw-31', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई मुंबई कोळंबी रस्सा मसाला', nameEn: 'Sawai Mumbai Kolambi Rassa Masala', keywordsEn: 'sawai mumbai kolambi prawns rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-32', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई मुंबई पावभाजी मसाला', nameEn: 'Sawai Mumbai Pavbhaji Masala', keywordsEn: 'sawai mumbai pavbhaji pav bhaji masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+
+  // 9. Puneri
+  { id: 'sw-33', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई पुणेरी मिसळ रस्सा मसाला', nameEn: 'Sawai Puneri Misal Rassa Masala', keywordsEn: 'sawai puneri misal rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+
+  // 10. Nashik
+  { id: 'sw-34', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई नाशिक मिसळ रस्सा मसाला', nameEn: 'Sawai Nashik Misal Rassa Masala', keywordsEn: 'sawai nashik misal rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+
+  // 11. Veg Biryani
+  { id: 'sw-35', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई व्हेज बिर्याणी मसाला', nameEn: 'Sawai Veg Biryani Masala', keywordsEn: 'sawai veg biryani masala', sizes: ['25gm'], unitType: 'gram_packs' },
+
+  // Other Special Masalas (Agri, Dhangari, Pickle Masala)
+  { id: 'sw-36', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई आगरी मटण रस्सा मसाला', nameEn: 'Sawai Agri Mutton Rassa Masala', keywordsEn: 'sawai agri mutton rassa masala', sizes: ['25gm'], unitType: 'gram_packs' },
+  { id: 'sw-37', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई धनगरी मटण काळवण मसाला', nameEn: 'Sawai Dhangari Mutton Kalwan Masala', keywordsEn: 'sawai dhangari mutton kalwan kalvan masala', sizes: ['25gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-38', brand: 'Sawai', brandMr: 'सवाई', category: 'स्पेशल मसाले', nameMr: 'सवाई आंबा लोणचे मसाला', nameEn: 'Sawai Mango Pickle Masala', keywordsEn: 'sawai mango amba pickle lonche masala', sizes: ['100gm'], unitType: 'gram_packs' },
+
+  // 12. Watan's
+  { id: 'sw-39', brand: 'Sawai', brandMr: 'सवाई', category: 'ठेचा व वाटण', nameMr: 'सवाई महाराष्ट्रीयन काळा वाटण', nameEn: 'Sawai Maharashtrian Kal Watan', keywordsEn: 'sawai maharashtrian kal kala watan vatan black paste', sizes: ['50gm'], unitType: 'gram_packs' },
+  { id: 'sw-40', brand: 'Sawai', brandMr: 'सवाई', category: 'ठेचा व वाटण', nameMr: 'सवाई महाराष्ट्रीयन लाल वाटण', nameEn: 'Sawai Maharashtrian Lal Watan', keywordsEn: 'sawai maharashtrian lal watan vatan red paste', sizes: ['50gm'], unitType: 'gram_packs' },
+
+  // 13. All Pickles
+  { id: 'sw-41', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई मिरची लिंबू लोणचे (Jar)', nameEn: 'Sawai Pickle Chilli Lime Jar', keywordsEn: 'sawai pickle chilli lime jar mirchi limbu lonche', sizes: ['200gm', '350gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-42', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई हिरवी मिरची लोणचे', nameEn: 'Sawai Pickle Green Chilli', keywordsEn: 'sawai pickle green chilli hirvi mirchi lonche', sizes: ['200gm'], unitType: 'gram_packs' },
+  { id: 'sw-43', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई लिंबू लोणचे (Jar)', nameEn: 'Sawai Pickle Lime Jar', keywordsEn: 'sawai pickle lime lemon jar limbu lonche', sizes: ['200gm', '350gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-44', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई आंबा लोणचे (Jar)', nameEn: 'Sawai Pickle Mango Jar', keywordsEn: 'sawai pickle mango jar amba aamba lonche', sizes: ['200gm', '350gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-45', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई स्पेशल आंबा लोणचे (Jar)', nameEn: 'Sawai Pickle Mango Sp Jar', keywordsEn: 'sawai pickle mango sp special jar amba lonche', sizes: ['1kg'], unitType: 'gram_packs' },
+  { id: 'sw-46', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई गोड लिंबू लोणचे (Jar)', nameEn: 'Sawai Pickle Sweet Lime Jar', keywordsEn: 'sawai pickle sweet lime lemon jar god limbu lonche', sizes: ['200gm', '350gm', '500gm'], unitType: 'gram_packs' },
+  { id: 'sw-47', brand: 'Sawai', brandMr: 'सवाई', category: 'लोणचे', nameMr: 'सवाई गोड आंबा लोणचे (Jar)', nameEn: 'Sawai Pickle Sweet Mango Jar', keywordsEn: 'sawai pickle sweet mango jar god amba lonche', sizes: ['200gm', '350gm', '500gm'], unitType: 'gram_packs' },
+
+  // 14. All Chutney
+  { id: 'sw-48', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी', nameMr: 'सवाई शेंगदाणा चटणी', nameEn: 'Sawai Chutney Groundnut', keywordsEn: 'sawai chutney groundnut peanut shengdana', sizes: ['100gm'], unitType: 'gram_packs' },
+  { id: 'sw-49', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी', nameMr: 'सवाई जवस चटणी', nameEn: 'Sawai Chutney Javas', keywordsEn: 'sawai chutney javas flaxseed', sizes: ['100gm'], unitType: 'gram_packs' },
+  { id: 'sw-50', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी', nameMr: 'सवाई कढीपत्ता चटणी', nameEn: 'Sawai Chutney Kadipatta', keywordsEn: 'sawai chutney kadipatta kadhipatta curry leaves', sizes: ['100gm'], unitType: 'gram_packs' },
+  { id: 'sw-51', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी', nameMr: 'सवाई कारळा चटणी', nameEn: 'Sawai Chutney Karala', keywordsEn: 'sawai chutney karala niger seed', sizes: ['100gm'], unitType: 'gram_packs' },
+  { id: 'sw-52', brand: 'Sawai', brandMr: 'सवाई', category: 'चटणी', nameMr: 'सवाई खोबरा लसूण चटणी', nameEn: 'Sawai Chutney Khobara Lasun', keywordsEn: 'sawai chutney khobara lasun coconut garlic', sizes: ['100gm'], unitType: 'gram_packs' },
+
+  // 15. Thecha
+  { id: 'sw-53', brand: 'Sawai', brandMr: 'सवाई', category: 'ठेचा व वाटण', nameMr: 'सवाई कोल्हापुरी ठेचा', nameEn: 'Sawai Thecha Kolhapuri', keywordsEn: 'sawai thecha kolhapuri', sizes: ['100gm'], unitType: 'gram_packs' },
+
+  // 16. All Gift Boxes
+  { id: 'sw-54', brand: 'Sawai', brandMr: 'सवाई', category: 'गिफ्ट बॉक्स', nameMr: 'सवाई गिफ्ट बॉक्स नॉन-व्हेज लार्ज', nameEn: 'Sawai Gift Box Non Veg Large', keywordsEn: 'sawai gift box non veg nonveg large', sizes: ['1 Box'], unitType: 'flexible' },
+  { id: 'sw-55', brand: 'Sawai', brandMr: 'सवाई', category: 'गिफ्ट बॉक्स', nameMr: 'सवाई गिफ्ट बॉक्स नॉन-व्हेज स्मॉल', nameEn: 'Sawai Gift Box Non Veg Small', keywordsEn: 'sawai gift box non veg nonveg small', sizes: ['1 Box'], unitType: 'flexible' },
+  { id: 'sw-56', brand: 'Sawai', brandMr: 'सवाई', category: 'गिफ्ट बॉक्स', nameMr: 'सवाई गिफ्ट बॉक्स व्हेज लार्ज', nameEn: 'Sawai Gift Box Veg Large', keywordsEn: 'sawai gift box veg large', sizes: ['1 Box'], unitType: 'flexible' },
+  { id: 'sw-57', brand: 'Sawai', brandMr: 'सवाई', category: 'गिफ्ट बॉक्स', nameMr: 'सवाई गिफ्ट बॉक्स व्हेज स्मॉल', nameEn: 'Sawai Gift Box Veg Small', keywordsEn: 'sawai gift box veg small', sizes: ['1 Box'], unitType: 'flexible' },
+
+  // 17. Jeera
+  { id: 'sw-58', brand: 'Sawai', brandMr: 'सवाई', category: 'बेसिक मसाले', nameMr: 'सवाई जीरा', nameEn: 'Sawai Jeera', keywordsEn: 'sawai jeera jire cumin', sizes: ['100gm'], unitType: 'gram_packs' },
+
+  // 18. Jeera Powder
+  { id: 'sw-59', brand: 'Sawai', brandMr: 'सवाई', category: 'बेसिक मसाले', nameMr: 'सवाई जीरा पावडर', nameEn: 'Sawai Jeera Powder', keywordsEn: 'sawai jeera jire powder cumin', sizes: ['100gm'], unitType: 'gram_packs' },
+
+  // 19. Mohari
+  { id: 'sw-60', brand: 'Sawai', brandMr: 'सवाई', category: 'बेसिक मसाले', nameMr: 'सवाई मोहरी', nameEn: 'Sawai Mohari', keywordsEn: 'sawai mohari rai mustard seeds', sizes: ['100gm'], unitType: 'gram_packs' },
 
   // ── Shreya (18 items) ──────────────────────────────────────────────────────
   { id: 'sh-1', brand: 'Shreya', brandMr: 'श्रेया', category: 'पीठ (Flours)', nameMr: 'श्रेया अनारसे पीठ', nameEn: 'Shreya Anarase Pith', keywordsEn: 'shreya anarase pith flour', sizes: ['500gm'], unitType: 'gram_packs' },

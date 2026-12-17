@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   X,
   RotateCcw,
@@ -6,6 +6,7 @@ import {
   Calendar,
   Store,
   ShoppingBag,
+  ShoppingCart,
   ChevronDown,
   ChevronUp,
   Images,
@@ -31,6 +32,31 @@ import {
   generateOrderSlipPngFiles,
 } from '../utils/slipImageGenerator';
 import OrderSlipPages, { paginateSlipItems } from './OrderSlipImage';
+import OrderHistoryReportModal from './OrderHistoryReportModal';
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const computeModalFlipDelta = (btnEl, modalEl) => {
+  if (!btnEl || !modalEl) return null;
+  const btnRect = btnEl.getBoundingClientRect();
+  const modalRect = modalEl.getBoundingClientRect();
+  if (!modalRect.width || !modalRect.height) return null;
+
+  const btnCenterX = btnRect.left + btnRect.width / 2;
+  const btnCenterY = btnRect.top + btnRect.height / 2;
+  const modalCenterX = modalRect.left + modalRect.width / 2;
+  const modalCenterY = modalRect.top + modalRect.height / 2;
+
+  return {
+    dx: btnCenterX - modalCenterX,
+    dy: btnCenterY - modalCenterY,
+    sx: Math.max(0.15, Math.min(1, btnRect.width / modalRect.width)),
+    sy: Math.max(0.08, Math.min(1, btnRect.height / modalRect.height)),
+  };
+};
 
 function extractOrderDateDDMMYYYY(order) {
   if (typeof order?.orderDate === 'string' && order.orderDate.trim()) {
@@ -445,7 +471,7 @@ function HistorySlipPreviewOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/65 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
     >
       {/* Off-screen fixed-560px 20-item capture containers */}
@@ -534,6 +560,7 @@ export default function OrderHistoryView({
   onClose,
   history,
   activeBrand = 'Sawai',
+  outletName = 'Sawai Masale, Tulshibaug',
   brandSuppliers = [],
   pendingItems = [],
   onTogglePendingItem,
@@ -544,10 +571,166 @@ export default function OrderHistoryView({
   onNotify,
 }) {
   const [previewOrder, setPreviewOrder] = useState(null);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [isReportClosing, setIsReportClosing] = useState(false);
+
+  const ordersBtnRef = useRef(null);
+  const reportModalRef = useRef(null);
+  const reportBackdropRef = useRef(null);
+  const reportModalAnimRef = useRef(null);
+  const reportBackdropAnimRef = useRef(null);
+  const reportCloseTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsReportOpen(false);
+      setIsReportClosing(false);
+      setPreviewOrder(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (reportCloseTimeoutRef.current) {
+        clearTimeout(reportCloseTimeoutRef.current);
+      }
+      reportModalAnimRef.current?.cancel();
+      reportBackdropAnimRef.current?.cancel();
+    };
+  }, []);
+
+  const closeReportAnimated = useCallback(() => {
+    if (!isReportOpen || isReportClosing) return;
+
+    const modalEl = reportModalRef.current;
+    const backdropEl = reportBackdropRef.current;
+    const reduced = prefersReducedMotion();
+
+    reportModalAnimRef.current?.cancel();
+    reportBackdropAnimRef.current?.cancel();
+    if (reportCloseTimeoutRef.current) {
+      clearTimeout(reportCloseTimeoutRef.current);
+    }
+
+    if (!modalEl || typeof modalEl.animate !== 'function') {
+      setIsReportOpen(false);
+      setIsReportClosing(false);
+      return;
+    }
+
+    setIsReportClosing(true);
+
+    const delta = reduced ? null : computeModalFlipDelta(ordersBtnRef.current, modalEl);
+    const duration = reduced ? 150 : 270;
+    const easing = reduced ? 'ease-in' : 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+    const modalKeyframes =
+      !reduced && delta
+        ? [
+            { transform: 'translate(0px, 0px) scale(1, 1)', opacity: 1 },
+            {
+              transform: `translate(${delta.dx}px, ${delta.dy}px) scale(${delta.sx}, ${delta.sy})`,
+              opacity: 0,
+            },
+          ]
+        : [{ opacity: 1 }, { opacity: 0 }];
+
+    if (backdropEl && typeof backdropEl.animate === 'function') {
+      reportBackdropAnimRef.current = backdropEl.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        {
+          duration: reduced ? 150 : 240,
+          easing: 'ease-in',
+          fill: 'forwards',
+        }
+      );
+    }
+
+    const anim = modalEl.animate(modalKeyframes, {
+      duration,
+      easing,
+      fill: 'forwards',
+    });
+    reportModalAnimRef.current = anim;
+
+    const finishClose = () => {
+      if (reportCloseTimeoutRef.current) {
+        clearTimeout(reportCloseTimeoutRef.current);
+        reportCloseTimeoutRef.current = null;
+      }
+      setIsReportOpen(false);
+      setIsReportClosing(false);
+    };
+
+    anim.onfinish = finishClose;
+    reportCloseTimeoutRef.current = setTimeout(finishClose, duration + 60);
+  }, [isReportOpen, isReportClosing]);
+
+  useLayoutEffect(() => {
+    if (!isReportOpen || isReportClosing) return;
+
+    const modalEl = reportModalRef.current;
+    const backdropEl = reportBackdropRef.current;
+    if (!modalEl || typeof modalEl.animate !== 'function') return;
+
+    const reduced = prefersReducedMotion();
+    const delta = reduced ? null : computeModalFlipDelta(ordersBtnRef.current, modalEl);
+
+    reportModalAnimRef.current?.cancel();
+    reportBackdropAnimRef.current?.cancel();
+
+    if (backdropEl && typeof backdropEl.animate === 'function') {
+      reportBackdropAnimRef.current = backdropEl.animate(
+        [{ opacity: 0 }, { opacity: 1 }],
+        {
+          duration: reduced ? 160 : 280,
+          easing: reduced ? 'ease-out' : 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'both',
+        }
+      );
+    }
+
+    const modalKeyframes =
+      !reduced && delta
+        ? [
+            {
+              transform: `translate(${delta.dx}px, ${delta.dy}px) scale(${delta.sx}, ${delta.sy})`,
+              opacity: 0.25,
+            },
+            { transform: 'translate(0px, 0px) scale(1, 1)', opacity: 1 },
+          ]
+        : [{ opacity: 0 }, { opacity: 1 }];
+
+    reportModalAnimRef.current = modalEl.animate(modalKeyframes, {
+      duration: reduced ? 160 : 300,
+      easing: reduced ? 'ease-out' : 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'both',
+    });
+  }, [isReportOpen]);
+
+  useEffect(() => {
+    if (!isReportOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        closeReportAnimated();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isReportOpen, closeReportAnimated]);
 
   if (!isOpen) return null;
 
   const pendingItemsMap = new Map(pendingItems.map((p) => [p.id, p]));
+
+  const handleOpenReport = () => {
+    if (reportCloseTimeoutRef.current) {
+      clearTimeout(reportCloseTimeoutRef.current);
+      reportCloseTimeoutRef.current = null;
+    }
+    setIsReportClosing(false);
+    setIsReportOpen(true);
+  };
 
   return (
     <>
@@ -559,22 +742,33 @@ export default function OrderHistoryView({
           className="animate-slide-up flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F3EDE2] shadow-2xl sm:rounded-3xl"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Modal Header */}
-          <div className="flex items-center justify-between bg-[#7A1D20] px-4 py-3.5 text-white">
-            <div>
-              <h2 className="text-base font-bold">मागील ऑर्डर (Order History)</h2>
-              <p className="text-xs text-[#F5EAD4]">
+          {/* Modal Header (#521412 Maroon with Gold ORDER'S Pill + Circular Close) */}
+          <div className="flex items-center justify-between gap-2 bg-[#521412] px-4 py-3.5 text-white">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-bold">मागील ऑर्डर (Order History)</h2>
+              <p className="truncate text-xs text-[#F5EAD4]">
                 {activeBrand} — {history.length} सेव्ह ऑर्डर • स्लिप पहा किंवा पुन्हा ऑर्डर करा
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close order history"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                ref={ordersBtnRef}
+                type="button"
+                onClick={handleOpenReport}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#F2C94C] px-3.5 py-1.5 text-xs font-extrabold tracking-wide text-[#521412] shadow-sm transition hover:bg-[#eab82a] active:scale-95"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" strokeWidth={2.5} />
+                <span>ORDER&apos;S</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close order history"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* Scrollable History List */}
@@ -620,6 +814,25 @@ export default function OrderHistoryView({
         whatsappNumber={whatsappNumber}
         onClose={() => setPreviewOrder(null)}
         onNotify={onNotify}
+      />
+
+      <OrderHistoryReportModal
+        isOpen={isReportOpen}
+        isClosing={isReportClosing}
+        modalRef={reportModalRef}
+        backdropRef={reportBackdropRef}
+        onClose={closeReportAnimated}
+        orders={history}
+        activeBrand={activeBrand}
+        outletName={outletName}
+        pendingItemsMap={pendingItemsMap}
+        onTogglePendingItem={onTogglePendingItem}
+        onUpdatePendingNote={onUpdatePendingNote}
+        onRepeatOrder={onRepeatOrder}
+        onDeleteOrder={onDeleteOrder}
+        onPreviewSlips={setPreviewOrder}
+        onNotify={onNotify}
+        OrderCardComponent={HistoryOrderCard}
       />
     </>
   );

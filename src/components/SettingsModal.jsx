@@ -15,16 +15,18 @@ import { DEFAULT_SETTINGS } from '../data/products';
 import { buildPackConfig, sanitizePhoneNumber } from '../utils/orderUtils';
 
 const CATEGORY_PRESETS = [
-  { id: 'सवाई प्रीमियम', label: 'प्रीमियम', brand: 'Sawai', brandMr: 'सवाई' },
-  { id: 'सवाई स्पेशल मसाले', label: 'स्पेशल मसाले', brand: 'Sawai', brandMr: 'सवाई' },
-  { id: 'चटणी व वाटण', label: 'चटणी', brand: 'Sawai', brandMr: 'सवाई' },
-  { id: 'लोणचे व पापड', label: 'लोणचे', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'प्रीमियम', label: 'प्रीमियम', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'स्पेशल मसाले', label: 'स्पेशल मसाले', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'चटणी', label: 'चटणी', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'लोणचे', label: 'लोणचे', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'बेसिक मसाले', label: 'बेसिक मसाले', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'गिफ्ट बॉक्स', label: 'गिफ्ट बॉक्स', brand: 'Sawai', brandMr: 'सवाई' },
+  { id: 'ठेचा व वाटण', label: 'ठेचा व वाटण', brand: 'Sawai', brandMr: 'सवाई' },
   { id: 'पीठ (Flours)', label: 'पीठ (Flours)', brand: 'Shreya', brandMr: 'श्रेया' },
   { id: 'उपवास (Upwas)', label: 'उपवास (Upwas)', brand: 'Sohum', brandMr: 'सोहम' },
   { id: 'मसाले (Masalas)', label: 'मसाले (Masalas)', brand: 'Gajraj', brandMr: 'गजराज' },
   { id: 'मिक्स (Mixes)', label: 'मिक्स (Mixes)', brand: 'Rasoi Magic', brandMr: 'रसोई मॅजिक' },
   { id: 'सरबत (Syrups)', label: 'सरबत (Syrups)', brand: 'Syrups', brandMr: 'सरबत' },
-  { id: 'इतर ब्रँड्स', label: 'इतर', brand: 'Sawai', brandMr: 'इतर' },
 ];
 
 const PACK_SIZE_CHECKBOXES = ['25gm', '50gm', '100gm', '200gm', '500gm', '1kg'];

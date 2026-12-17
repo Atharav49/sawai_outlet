@@ -61,7 +61,8 @@ export function isPacketOrderedSize(sizeLabel) {
  */
 export function resolveOrderUnit(unitType, sizeLabel, storedUnit, packConfig) {
   if (unitType === 'flexible') {
-    return storedUnit || 'kg';
+    if (storedUnit) return storedUnit;
+    return /box|बॉक्स/i.test(sizeLabel || '') ? 'box' : 'kg';
   }
   if (packConfig?.inputMode === 'packets' || packConfig?.inputMode === 'kg') {
     return packConfig.inputMode;
@@ -450,4 +451,92 @@ export function normalizeOutletName(name, fallback = 'Sawai Masale, Tulshibaug')
     return fallback;
   }
   return trimmed;
+}
+
+/**
+ * Formats a Date object as local 'YYYY-MM-DD' for <input type="date"> comparison.
+ */
+export function formatDateISO(date = new Date()) {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Returns { fromDate, toDate } defaulting to the 1st and last day of the current month.
+ */
+export function getCurrentMonthDateRange(referenceDate = new Date()) {
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  return {
+    fromDate: formatDateISO(firstDay),
+    toDate: formatDateISO(lastDay),
+  };
+}
+
+/**
+ * Extracts local 'YYYY-MM-DD' from an order's orderDate, date, createdAt, or ORD-<ts> id.
+ */
+export function extractOrderDateISO(order) {
+  const rawDate =
+    (typeof order?.orderDate === 'string' && order.orderDate.trim()) ||
+    (typeof order?.date === 'string' && order.date.trim()) ||
+    '';
+
+  const dmyMatch = rawDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmyMatch) {
+    const dd = dmyMatch[1].padStart(2, '0');
+    const mm = dmyMatch[2].padStart(2, '0');
+    const yyyy = dmyMatch[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  const isoMatch = rawDate.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  }
+
+  if (order?.createdAt) {
+    const parsed = new Date(order.createdAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      return formatDateISO(parsed);
+    }
+  }
+
+  const idMatch = typeof order?.id === 'string' && order.id.match(/^ORD-(\d{10,})$/);
+  if (idMatch) {
+    const parsed = new Date(Number(idMatch[1]));
+    if (!Number.isNaN(parsed.getTime())) {
+      return formatDateISO(parsed);
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Returns a numeric timestamp (ms) for chronological sorting of saved orders.
+ */
+export function getOrderTimestamp(order) {
+  const idMatch = typeof order?.id === 'string' && order.id.match(/^ORD-(\d{10,})$/);
+  if (idMatch) {
+    const ts = Number(idMatch[1]);
+    if (Number.isFinite(ts)) return ts;
+  }
+
+  if (order?.createdAt) {
+    const ts = Date.parse(order.createdAt);
+    if (Number.isFinite(ts)) return ts;
+  }
+
+  const iso = extractOrderDateISO(order);
+  if (iso) {
+    const ts = Date.parse(`${iso}T00:00:00`);
+    if (Number.isFinite(ts)) return ts;
+  }
+
+  return 0;
 }

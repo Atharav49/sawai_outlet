@@ -1225,6 +1225,7 @@ export default function App() {
         onClose={() => setIsHistoryOpen(false)}
         history={activeBrandHistory}
         activeBrand={activeBrand}
+        outletName={settings.outletName}
         brandSuppliers={brandSuppliers}
         pendingItems={activePendingItems}
         onTogglePendingItem={handleTogglePendingItem}

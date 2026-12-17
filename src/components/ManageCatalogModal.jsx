@@ -55,9 +55,13 @@ export default function ManageCatalogModal({
       } else {
         setCategory(fallbackCat);
       }
-      if (initialCategory === 'Gift Boxes' || initialCategory === 'लोणचे व पापड') {
+      if (
+        initialCategory === 'गिफ्ट बॉक्स' ||
+        initialCategory === 'Gift Boxes' ||
+        initialCategory === 'लोणचे व पापड'
+      ) {
         setUnitType('flexible');
-        setSelectedSizes(['Standard']);
+        setSelectedSizes(['1 Box']);
       } else {
         setUnitType('gram_packs');
         setSelectedSizes(['500gm', '200gm']);
